@@ -33,6 +33,10 @@ func set_souls(value: int, animate := true) -> void:
 		tw.tween_method(_set_glow.bind(i), glow[i], 1.0 if i < souls else 0.0, 0.7)
 
 
+func chamber_point(i: int) -> Vector2:
+	return size / 2.0 + Vector2.from_angle(turn + i * TAU / CHAMBERS - PI / 2.0) * minf(size.x, size.y) * 0.3
+
+
 func _set_turn(v: float) -> void:
 	turn = v
 	queue_redraw()

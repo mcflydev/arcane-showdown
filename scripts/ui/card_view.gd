@@ -8,7 +8,7 @@ var id := ""
 var chosen := false:
 	set(v):
 		chosen = v
-		queue_redraw()
+		_react()
 
 
 func _init(card_id: String, bonus_cal := 0) -> void:
@@ -18,8 +18,9 @@ func _init(card_id: String, bonus_cal := 0) -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for s: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		add_theme_stylebox_override(s, StyleBoxEmpty.new())
-	mouse_entered.connect(queue_redraw)
-	mouse_exited.connect(queue_redraw)
+	pivot_offset = CARD_SIZE / 2
+	mouse_entered.connect(_react)
+	mouse_exited.connect(_react)
 
 	var color := CardDB.suit_color(CardDB.suit(id))
 	_place(UIKit.label(str(CardDB.val(id, "cal") + bonus_cal), 28, Color("140d0b")), Rect2(10, 10, 44, 44))
@@ -28,6 +29,16 @@ func _init(card_id: String, bonus_cal := 0) -> void:
 	_place(suit_label, Rect2(60, 14, 140, 34))
 	_place(UIKit.label(CardDB.title(id), 21, UIKit.BONE, 194), Rect2(10, 136, 194, 56))
 	_place(UIKit.label(CardDB.text(id), 17, UIKit.MUTED, 194), Rect2(10, 192, 194, 68))
+
+
+## Cresce um pouco sob o mouse e mais quando escolhida.
+func _react() -> void:
+	queue_redraw()
+	if not is_inside_tree():
+		return
+	var goal := 1.07 if chosen else (1.04 if is_hovered() and not disabled else 1.0)
+	z_index = 1 if goal > 1.0 else 0
+	create_tween().tween_property(self, "scale", Vector2(goal, goal), 0.1)
 
 
 func _place(l: Label, rect: Rect2) -> void:

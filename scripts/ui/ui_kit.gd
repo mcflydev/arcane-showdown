@@ -61,6 +61,7 @@ static func button(text: String, on_press: Callable, width := 320) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(width, 68)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.pressed.connect(on_press)
 	return b
 

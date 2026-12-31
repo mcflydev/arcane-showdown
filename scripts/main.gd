@@ -12,6 +12,8 @@ var screen: Control
 
 func _ready() -> void:
 	theme = UIKit.make_theme()
+	Settings.load_file()
+	add_child(Sfx.new())
 	add_child(Backdrop.new())
 	show_menu()
 
@@ -19,6 +21,7 @@ func _ready() -> void:
 # --- Telas ---
 
 func show_menu() -> void:
+	Sfx.music("town")
 	var box := _page(26)
 	box.add_child(UIKit.label("ARCANE SHOWDOWN", 116))
 	box.add_child(UIKit.label("Seis almas no tambor. Uma mesa no fim da rua.", 32, UIKit.BLOOD.lightened(0.25)))
@@ -26,8 +29,28 @@ func show_menu() -> void:
 	var first := UIKit.button("Nova jornada", show_intro)
 	box.add_child(first)
 	box.add_child(UIKit.button("Como jogar", show_rules))
+	var row := _row(box)
+	row.add_child(UIKit.button("Volume: %d%%" % roundi(Settings.volume * 100), _cycle_volume, 240))
+	row.add_child(UIKit.button("Tremor: %s" % ("ligado" if Settings.shake else "desligado"), _toggle_shake, 300))
 	box.add_child(UIKit.button("Sair", func() -> void: get_tree().quit()))
 	first.grab_focus()
+
+
+func _cycle_volume() -> void:
+	var steps: Array[float] = [1.0, 0.8, 0.5, 0.25, 0.0]
+	var at := 0
+	for i in steps.size():
+		if is_equal_approx(steps[i], Settings.volume):
+			at = i
+	Settings.volume = steps[(at + 1) % steps.size()]
+	Settings.save_file()
+	show_menu()
+
+
+func _toggle_shake() -> void:
+	Settings.shake = not Settings.shake
+	Settings.save_file()
+	show_menu()
 
 
 func show_rules() -> void:
@@ -154,6 +177,7 @@ func show_deck() -> void:
 
 
 func start_duel(enemy: String, kind: String) -> void:
+	Sfx.music("duel")
 	var view := DuelScreen.new()
 	view.setup(run.make_duel(enemy), run.hero, enemy, run.rng.randi())
 	view.finished.connect(_on_duel_finished.bind(kind))
@@ -161,6 +185,7 @@ func start_duel(enemy: String, kind: String) -> void:
 
 
 func _on_duel_finished(won: bool, souls: int, kind: String) -> void:
+	Sfx.music("town")
 	if not won:
 		show_end(false)
 		return
@@ -242,6 +267,7 @@ func show_card_deal() -> void:
 
 
 func show_end(won: bool) -> void:
+	Sfx.play("victory" if won else "defeat", 0.0, 0.0)
 	var box := _page(34)
 	box.add_child(UIKit.label("O BARÃO CAIU" if won else "VOCÊ VIROU MUNIÇÃO", 84,
 		Color("9be0c8") if won else UIKit.BLOOD))
@@ -263,7 +289,9 @@ func _swap(next: Control) -> void:
 	if screen:
 		screen.queue_free()
 	screen = next
+	screen.modulate.a = 0.0
 	add_child(screen)
+	screen.create_tween().tween_property(screen, "modulate:a", 1.0, 0.25)
 
 
 func _page(separation: int) -> VBoxContainer:

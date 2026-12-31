@@ -29,7 +29,7 @@ func _run() -> void:
 	await _shot("historia")
 	main.show_heroes()
 	await _shot("personagens")
-	Engine.time_scale = 12.0
+	Engine.time_scale = 16.0
 	var wins := 0
 	var duels := 0
 	for n in 12:
@@ -58,6 +58,8 @@ func _run() -> void:
 			assert(not buttons.is_empty())
 			buttons[rng.randi_range(0, buttons.size() - 1)].pressed.emit()
 	print("%s: 12 jornadas, %d duelos, %d vitórias. Telas: %s" % [hero, duels, wins, ", ".join(shots.keys())])
+	main.queue_free()
+	await _wait(0.5)
 	quit()
 
 
@@ -77,10 +79,18 @@ func _play_round(d: DuelScreen) -> void:
 	assert(not d.draw_button.disabled)
 	d.draw_button.pressed.emit()
 	if not shots.has("duelo_resultado"):
+		shots["duelo_resultado"] = true
 		Engine.time_scale = 1.0
-		await _wait(2.0)
-		await _shot("duelo_resultado")
-		Engine.time_scale = 12.0
+		var frames: Array[Image] = []
+		var began := Time.get_ticks_msec()
+		for at: int in [120, 700, 1050, 1370, 1520, 1600, 1680, 1800, 2000, 2300, 2700, 3200]:
+			while Time.get_ticks_msec() - began < at:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			frames.append(root.get_texture().get_image())
+		for i in frames.size():
+			frames[i].save_png("%s/%s_anim_%02d.png" % [out, hero, i])
+		Engine.time_scale = 16.0
 	while is_instance_valid(d) and d.is_inside_tree() and main.screen == d and d.busy:
 		await process_frame
 
@@ -119,7 +129,11 @@ func _shot(name: String) -> void:
 	if shots.has(name):
 		return
 	shots[name] = true
+	var speed := Engine.time_scale
+	Engine.time_scale = 1.0
+	await _wait(0.35)
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, hero, name])
+	Engine.time_scale = speed
