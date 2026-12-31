@@ -102,7 +102,10 @@ func show_menu() -> void:
 	row.add_child(UIKit.button("Tremor: %s" % ("sim" if Settings.shake else "não"), _toggle_shake, 96))
 	row.add_child(UIKit.button("Tela de tubo: %s" % ("sim" if Settings.crt else "não"), _toggle_crt, 120))
 	box.add_child(UIKit.button("Sair", func() -> void: get_tree().quit(), 160))
-	box.add_child(UIKit.label("Esc: pausa    F11: tela cheia ou janela", 1, UIKit.MUTED))
+	var keys := UIKit.panel(0)
+	keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	keys.add_child(UIKit.label("Esc: pausa    F11: tela cheia ou janela", 1, UIKit.MUTED))
+	box.add_child(keys)
 
 
 func _cycle_volume() -> void:

@@ -1,8 +1,9 @@
 shader_type canvas_item;
-// Céu de sangue: nuvens em redemoinho, presas à grade de pixels e a 7 tons.
+// Poente parado no tempo: ouro no horizonte, brasa no meio e noite no alto, em 9 tons.
 
 uniform vec2 area = vec2(640.0, 360.0);
-uniform vec2 moon = vec2(320.0, 74.0);
+uniform vec2 sun = vec2(320.0, 74.0);
+uniform float horizon = 260.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -28,17 +29,18 @@ float bayer(vec2 p) {
 
 void fragment() {
 	vec2 px = floor(UV * area);
-	vec2 q = vec2(px.x / 110.0, px.y / 42.0);
+	vec2 q = vec2(px.x / 150.0, px.y / 22.0);
 	float t = floor(TIME * 12.0) / 12.0 * 0.05;
 	vec2 bend = vec2(cloud(q + t), cloud(q * 1.2 - t + 4.0));
 	float v = cloud(q + bend * 1.9 + vec2(t * 1.6, 0.0));
-	float d = distance(px, moon);
-	float light = v * 0.72 + px.y / area.y * 0.30 - 0.16;
-	light += 0.42 * exp(-d / 85.0);
-	float level = clamp(floor(light * 7.0 + bayer(px) * 0.9), 0.0, 6.0);
-	vec3 tones[7] = vec3[](
-		vec3(0.043, 0.027, 0.047), vec3(0.082, 0.039, 0.067), vec3(0.133, 0.047, 0.078),
-		vec3(0.204, 0.059, 0.082), vec3(0.302, 0.075, 0.086), vec3(0.427, 0.102, 0.094),
-		vec3(0.576, 0.157, 0.110));
+	float d = distance(px, sun);
+	float low = clamp(px.y / horizon, 0.0, 1.0);
+	float light = v * 0.42 + low * low * 0.72 - 0.14;
+	light += 0.30 * exp(-d / 95.0);
+	float level = clamp(floor(light * 9.0 + bayer(px) * 0.9), 0.0, 8.0);
+	vec3 tones[9] = vec3[](
+		vec3(0.067, 0.055, 0.102), vec3(0.122, 0.071, 0.133), vec3(0.204, 0.086, 0.149),
+		vec3(0.318, 0.110, 0.145), vec3(0.463, 0.153, 0.129), vec3(0.627, 0.239, 0.122),
+		vec3(0.792, 0.376, 0.153), vec3(0.910, 0.553, 0.231), vec3(0.980, 0.757, 0.412));
 	COLOR = vec4(tones[int(level)], 1.0);
 }

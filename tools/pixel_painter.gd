@@ -17,20 +17,23 @@ const RAMPS := {
 	"elf": ["24302c", "47594a", "74876b", "a5b592", "d8dfbc"],
 	"cloth": ["3c3848", "6a6470", "9c9590", "cdc4b0", "f2ead2"],
 	"wood": ["1c0f12", "3a2018", "5a3420", "7c4c2a", "a3703c"],
-	"night": ["0b070c", "150c12", "22121a", "331a20", "472326"],
+	"night": ["0b070c", "1d0f14", "36191b", "572a23", "86442c"],
+	"mesa": ["4a1c22", "762d26", "a5452a", "cf6b33", "f2a552"],
 }
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
 var img: Image
 var w := 0
 var h := 0
+var k := 1  # pixels reais por unidade de desenho
 var rng := RandomNumberGenerator.new()
 
 
-func begin(width: int, height: int, seed_value := 7) -> void:
+func begin(width: int, height: int, seed_value := 7, detail := 1) -> void:
+	k = detail
 	w = width
 	h = height
-	img = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	img = Image.create_empty(w * k, h * k, false, Image.FORMAT_RGBA8)
 	rng.seed = seed_value
 
 
@@ -48,8 +51,57 @@ func dith(x: int, y: int) -> float:
 
 
 func put(x: int, y: int, c: Color) -> void:
-	if x >= 0 and y >= 0 and x < w and y < h:
+	if x >= 0 and y >= 0 and x < w * k and y < h * k:
 		img.set_pixel(x, y, c)
+
+
+## Um ponto do desenho, do tamanho que a escala pedir.
+func dot(x: int, y: int, c: Color) -> void:
+	for yy in k:
+		for xx in k:
+			put(x * k + xx, y * k + yy, c)
+
+
+## Fundo de retrato: pôr do sol na cor do personagem, anel de eclipse e mesas ao longe.
+func dusk(ramp: String) -> void:
+	for y in h * k:
+		for x in w * k:
+			var v := float(y) / (h * k)
+			var lv := 0.1 + 2.7 * v * v + 0.25 * sin(v * 40.0 + sin(x * 0.05 / k) * 2.0) + dith(x, y) * 0.9
+			put(x, y, col(ramp, clampi(roundi(lv), 0, 3)))
+	halo(32, 24, 25, ramp)
+	for x in w * k:
+		var u := float(x) / k
+		var top := 58.0 - 9.0 * float(u < 12.0) - 5.0 * float(u > 5.0 and u < 9.0) - 12.0 * float(u > 53.0)
+		for y in range(int(top * k), h * k):
+			put(x, y, INK if (x + y) % 2 else col(ramp, 0))
+
+
+## Anel de fogo do eclipse.
+func halo(cx: float, cy: float, r: float, ramp: String) -> void:
+	for y in h * k:
+		for x in w * k:
+			var d := (Vector2(x + 0.5, y + 0.5) / k - Vector2(cx, cy)).length() - r
+			if absf(d) < 0.7:
+				put(x, y, col(ramp, 4))
+			elif absf(d) < 5.0 and absf(d) / 5.0 + dith(x, y) * 0.9 < 0.5:
+				put(x, y, col(ramp, 3))
+
+
+## Contraluz: ouro do sol à direita e a cor da maldição à esquerda, só na silhueta.
+func rim(ramp: String) -> void:
+	var src: Image = img.duplicate()
+	var solid := func(x: int, y: int) -> bool:
+		return x < 0 or x >= w * k or y >= h * k or (y >= 0 and src.get_pixel(x, y).a > 0.0)
+	for y in h * k:
+		for x in w * k:
+			var c := src.get_pixel(x, y)
+			if c.a == 0.0 or c.is_equal_approx(INK):
+				continue
+			if not solid.call(x + 2, y) or not solid.call(x + 1, y - 2):
+				put(x, y, col("gold", 4 if dith(x, y) > -0.2 else 3))
+			elif not solid.call(x - 2, y):
+				put(x, y, col(ramp, 3))
 
 
 ## Escolhe o tom da rampa para uma luz de 0 a 1.
@@ -63,7 +115,7 @@ func P(pts: Array, ramp: String, b := 0.0, outline := true) -> void:
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	for i in range(0, pts.size(), 2):
-		var v := Vector2(pts[i], pts[i + 1])
+		var v := Vector2(pts[i], pts[i + 1]) * k
 		poly.append(v)
 		lo = lo.min(v)
 		hi = hi.max(v)
@@ -87,8 +139,8 @@ func PM(pts: Array, ramp: String, b := 0.0, outline := true) -> void:
 
 ## Elipse com volume de esfera.
 func E(cx: float, cy: float, rx: float, ry: float, ramp: String, b := 0.0, outline := true) -> void:
-	var c := Vector2(cx, cy)
-	var r := Vector2(rx, ry)
+	var c := Vector2(cx, cy) * k
+	var r := Vector2(rx, ry) * k
 	var sun := Vector3(-0.5, -0.65, 0.6).normalized()
 	_fill(c - r, c + r, func(q: Vector2) -> bool: return ((q - c) / r).length_squared() <= 1.0,
 		func(q: Vector2) -> float:
@@ -105,8 +157,9 @@ func EM(cx: float, cy: float, rx: float, ry: float, ramp: String, b := 0.0, outl
 
 ## Traço com espessura.
 func L(x0: float, y0: float, x1: float, y1: float, wide: float, ramp: String, b := 0.0, outline := true) -> void:
-	var a := Vector2(x0, y0)
-	var z := Vector2(x1, y1)
+	wide *= k
+	var a := Vector2(x0, y0) * k
+	var z := Vector2(x1, y1) * k
 	var side := (z - a).orthogonal().normalized() * wide / 2.0
 	var cap := Vector2(wide, wide) / 2.0
 	_fill(a.min(z) - cap, a.max(z) + cap,
@@ -164,6 +217,9 @@ func rays(cx: float, cy: float, ramp: String, count: int) -> void:
 
 ## Olho ou brasa: miolo claro com halo pontilhado.
 func spark(cx: int, cy: int, r: int, ramp: String) -> void:
+	cx *= k
+	cy *= k
+	r *= k
 	for y in range(cy - r, cy + r + 1):
 		for x in range(cx - r, cx + r + 1):
 			var d := Vector2(x - cx, y - cy).length() / r
@@ -179,9 +235,9 @@ func bitmap(x: int, y: int, ramp: String, rows: String) -> void:
 		for i in row.length():
 			var ch := row[i]
 			if ch == "#":
-				put(x + i, line, INK)
+				dot(x + i, line, INK)
 			elif ch != ".":
-				put(x + i, line, col(ramp, int(ch)))
+				dot(x + i, line, col(ramp, int(ch)))
 		line += 1
 
 

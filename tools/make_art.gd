@@ -23,243 +23,308 @@ func _init() -> void:
 	quit()
 
 
+## Retrato pequeno (duelo e caminho) e versão com o dobro de detalhe (escolha e finais).
 func _portrait(id: String, ramp: String, draw: Callable) -> void:
-	p.begin(64, 64, hash(id))
-	p.glow(32, 28, 40, ramp)
-	draw.call()
-	p.save(ART + "portraits/%s.png" % id)
+	for k in [1, 2]:
+		p.begin(64, 64, hash(id), k)
+		draw.call()
+		p.rim(ramp)
+		var figure := p.img
+		p.begin(64, 64, hash(id), k)
+		p.dusk(ramp)
+		p.img.blend_rect(figure, Rect2i(Vector2i.ZERO, figure.get_size()), Vector2i.ZERO)
+		p.save(ART + "portraits/%s%s.png" % [id, "_big" if k == 2 else ""])
+
+
+## Chapéu de aba larga, com as pontas viradas para cima.
+func _hat(ramp: String, band: String, b := 0.0) -> void:
+	p.P([19, 20, 20, 6, 26, 2, 32, 5, 38, 2, 44, 6, 45, 20], ramp, b + 0.05)
+	p.L(32, 6, 32, 13, 1, ramp, b - 0.3, false)
+	p.P([19, 15, 45, 15, 46, 20, 18, 20], band, -0.05)
+	p.P([1, 11, 8, 17, 20, 19, 44, 19, 56, 17, 63, 11, 58, 22, 45, 26, 19, 26, 6, 22], ramp, b - 0.03)
+	p.L(7, 18, 21, 21, 1, ramp, b + 0.3, false)
+
+
+## Gola alta de sobretudo.
+func _collar(ramp: String, b := 0.0) -> void:
+	p.PM([3, 66, 7, 49, 18, 38, 27, 53, 25, 66], ramp, b)
+	p.LM(18, 39, 26, 53, 1.5, "gold", 0.05, false)
+
+
+## Rachaduras em brasa: a marca de quem já vendeu a alma.
+func _cracks(ramp: String, lines: Array) -> void:
+	for q: Array in lines:
+		p.L(q[0], q[1], q[2], q[3], 1.2, ramp, 0.25, false)
 
 
 func _heroes() -> void:
 	_portrait("pistoleiro", "red", func() -> void:
-		p.P([4, 66, 10, 52, 24, 45, 40, 45, 54, 52, 60, 66], "coat")
-		p.PM([22, 44, 30, 58, 24, 66, 14, 66, 14, 50], "leather")
+		p.P([4, 66, 10, 50, 24, 45, 40, 45, 54, 50, 60, 66], "coat")
+		p.P([24, 48, 40, 48, 36, 66, 28, 66], "cloth", -0.2)
+		_collar("leather", -0.05)
 		p.E(32, 31, 12, 14, "skin")
-		p.P([20, 22, 44, 22, 44, 28, 20, 28], "coat", -0.3, false)
-		p.P([19, 32, 45, 32, 43, 43, 32, 55, 21, 43], "red")
-		p.L(24, 38, 32, 41, 1, "red", -0.35, false)
-		p.L(40, 38, 33, 46, 1, "red", -0.35, false)
-		p.spark(27, 28, 3, "gold")
-		p.spark(38, 28, 3, "red")
-		p.L(41, 23, 44, 33, 1, "red", -0.4, false)
-		p.E(32, 20, 29, 5, "leather", -0.18)
-		p.P([18, 20, 21, 4, 27, 6, 32, 3, 37, 6, 43, 4, 46, 20], "leather", -0.05)
-		p.P([19, 15, 45, 15, 46, 20, 18, 20], "gold", -0.1)
+		p.P([20, 24, 44, 24, 44, 29, 20, 29], "coat", -0.3, false)
+		p.P([19, 33, 32, 31, 45, 33, 43, 44, 32, 57, 21, 44], "red", -0.02)
+		p.L(23, 38, 32, 42, 1, "red", -0.35, false)
+		p.L(41, 38, 33, 48, 1, "red", -0.35, false)
+		p.L(25, 45, 31, 51, 1, "red", -0.3, false)
+		p.spark(27, 30, 2, "gold")
+		p.spark(38, 30, 4, "red")
+		_cracks("gold", [[39, 26, 42, 31], [41, 29, 44, 27]])
+		_hat("leather", "gold", -0.08)
 		p.bitmap(29, 14, "bone", SKULL)
-		for x in [12, 18, 24]:
-			p.P([x, 57 + (x - 12) / 3, x + 3, 57 + (x - 12) / 3, x + 3, 63 + (x - 12) / 3, x, 63 + (x - 12) / 3], "gold"))
+		# Ombreira de latão e revólver erguido.
+		p.E(9, 56, 10, 9, "gold", -0.18)
+		p.E(9, 56, 5, 4.5, "leather", -0.1)
+		p.spark(9, 56, 3, "red")
+		p.P([51, 28, 56, 28, 56, 50, 51, 50], "steel", 0.08)
+		p.P([48, 47, 58, 47, 58, 58, 48, 58], "steel", -0.05)
+		p.P([49, 57, 58, 57, 62, 66, 52, 66], "wood")
+		p.L(52, 31, 52, 45, 1, "gold", 0.1, false)
+		p.spark(53, 26, 3, "gold"))
 
 	_portrait("elfo", "green", func() -> void:
-		p.P([14, 22, 50, 22, 56, 66, 8, 66], "cloth")
-		p.P([10, 66, 18, 54, 28, 49, 36, 49, 46, 54, 54, 66], "green", -0.15)
-		p.P([28, 42, 36, 42, 37, 54, 32, 60, 27, 54], "elf", -0.15)
-		p.PM([22, 27, 1, 14, 20, 38], "elf")
-		p.L(8, 19, 19, 31, 1, "red", -0.2, false)
-		p.L(56, 19, 45, 31, 1, "red", -0.2, false)
-		p.P([20, 18, 32, 12, 44, 18, 43, 34, 32, 49, 21, 34], "elf", 0.1)
-		p.PM([32, 12, 20, 18, 18, 44, 23, 40, 23, 27], "cloth", 0.1)
-		p.PM([23, 28, 30, 31, 29, 34, 24, 33], "coat", -0.35, false)
-		p.spark(27, 31, 2, "green")
-		p.spark(37, 31, 2, "green")
-		p.L(26, 35, 24, 41, 1, "green", -0.45, false)
-		p.L(38, 35, 40, 43, 1, "green", -0.45, false)
-		p.L(24, 41, 26, 45, 1, "green", -0.45, false)
-		p.L(29, 42, 35, 42, 1, "red", -0.3, false)
-		p.L(32, 34, 32, 38, 1, "elf", -0.3, false)
-		p.LM(22, 18, 15, 3, 2, "wood")
-		p.LM(27, 14, 25, 1, 2, "wood")
-		p.LM(18, 10, 10, 9, 2, "wood")
-		p.L(32, 13, 32, 3, 2, "wood")
-		p.P([18, 15, 32, 11, 46, 15, 46, 19, 32, 15, 18, 19], "wood")
-		p.E(32, 15, 3, 3, "red", 0.1))
+		p.P([13, 24, 51, 24, 58, 66, 6, 66], "cloth", 0.05)
+		for x in [12, 17, 47, 52]:
+			p.L(x, 38, x - (32 - x) * 0.12, 66, 1, "cloth", -0.3, false)
+		p.P([10, 66, 18, 54, 28, 49, 36, 49, 46, 54, 54, 66], "green", -0.2)
+		p.PM([14, 66, 18, 53, 27, 50, 30, 66], "leather", -0.05)
+		p.P([28, 42, 36, 42, 37, 54, 32, 61, 27, 54], "elf", -0.15)
+		p.PM([22, 28, 0, 25, 8, 31, 20, 40], "elf")
+		p.LM(6, 27, 19, 33, 1, "red", -0.2, false)
+		p.P([20, 21, 32, 18, 44, 21, 43, 36, 32, 51, 21, 36], "elf", 0.1)
+		p.PM([26, 22, 19, 24, 17, 48, 22, 44, 23, 30], "cloth", 0.1)
+		p.PM([23, 29, 30, 32, 29, 35, 24, 34], "coat", -0.35, false)
+		p.spark(27, 32, 3, "green")
+		p.spark(37, 32, 3, "green")
+		_cracks("green", [[25, 37, 24, 43], [39, 36, 40, 44], [40, 41, 37, 45], [30, 53, 32, 58], [34, 52, 33, 56]])
+		p.L(29, 43, 35, 43, 1.4, "red", -0.15, false)
+		p.L(32, 35, 32, 40, 1, "elf", -0.3, false)
+		p.LM(20, 10, 10, 1, 2.5, "wood")
+		p.LM(14, 5, 6, 7, 2, "wood")
+		p.LM(17, 8, 17, -1, 2, "wood")
+		_hat("coat", "green", 0.02)
+		p.E(32, 17, 3, 3, "gold", 0.1)
+		p.spark(32, 17, 2, "green"))
 
 	_portrait("esqueleto", "cyan", func() -> void:
-		p.P([6, 66, 14, 50, 32, 45, 50, 50, 58, 66], "red", -0.12)
-		p.PM([14, 50, 20, 48, 26, 66, 18, 66], "gold", -0.1)
-		p.P([28, 42, 36, 42, 36, 50, 28, 50], "bone", -0.2)
-		p.E(32, 27, 15, 14, "bone", 0.1)
-		p.P([22, 35, 42, 35, 40, 46, 24, 46], "bone", 0.05)
-		p.EM(25.5, 29, 5, 5, "coat", -0.4, false)
-		p.spark(26, 29, 4, "cyan")
-		p.spark(38, 29, 4, "cyan")
-		p.P([32, 32, 29, 37, 35, 37], "coat", -0.4, false)
+		# Fogo-fátuo saindo dos ombros.
+		p.PM([4, 54, 1, 38, 7, 43, 9, 30, 14, 41, 18, 35, 20, 54], "cyan", -0.02, false)
+		p.PM([7, 54, 7, 45, 10, 40, 13, 46, 17, 43, 17, 54], "cyan", 0.35, false)
+		p.P([4, 66, 12, 50, 32, 45, 52, 50, 60, 66], "coat", -0.02)
+		_collar("coat", 0.08)
+		p.P([24, 48, 40, 48, 38, 60, 32, 66, 26, 60], "red", -0.05)
+		p.L(27, 53, 37, 55, 1, "red", -0.35, false)
+		p.E(32, 29, 14.5, 13, "bone", 0.1)
+		p.P([22, 36, 42, 36, 40, 48, 24, 48], "bone", 0.03)
+		p.EM(25.5, 31, 5, 5, "coat", -0.45, false)
+		p.spark(26, 31, 5, "cyan")
+		p.spark(38, 31, 5, "cyan")
+		p.P([32, 34, 29, 39, 35, 39], "coat", -0.45, false)
 		for x in [25, 28, 31, 34, 37]:
-			p.L(x, 40, x, 46, 1, "coat", -0.35, false)
-		p.L(24, 41, 40, 41, 1, "coat", -0.35, false)
-		p.L(40, 18, 37, 23, 1, "coat", -0.3, false)
-		p.L(37, 23, 41, 26, 1, "coat", -0.3, false)
-		p.E(32, 17, 22, 4, "coat", -0.05)
-		p.P([20, 17, 21, 0, 43, 0, 44, 17], "coat", 0.05)
-		p.P([20, 11, 44, 11, 44, 16, 20, 16], "red")
-		p.L(40, 2, 48, -4, 2, "cloth"))
+			p.L(x, 42, x, 48, 1, "coat", -0.35, false)
+		p.L(24, 43, 40, 43, 1, "coat", -0.35, false)
+		p.P([35, 41, 38, 41, 38, 44, 35, 44], "gold", 0.2, false)
+		_cracks("cyan", [[41, 25, 38, 28], [43, 33, 41, 38]])
+		_hat("coat", "red", 0.02)
+		p.L(42, 16, 51, 3, 2, "cloth")
+		p.EM(8, 58, 6, 5, "gold", -0.15))
 
 	_portrait("bruxo", "purple", func() -> void:
-		p.P([4, 66, 14, 34, 22, 12, 32, 1, 42, 12, 50, 34, 60, 66], "purple", -0.18)
-		p.E(32, 30, 13, 17, "coat", -0.4)
-		p.P([22, 24, 32, 19, 42, 24, 41, 36, 32, 44, 23, 36], "skin", -0.2, false)
-		p.P([23, 35, 32, 39, 41, 35, 40, 50, 32, 65, 24, 50], "cloth", 0.05)
-		for x in [27, 32, 36]:
-			p.L(x, 42, 32 + (x - 32) * 0.4, 58, 1, "cloth", -0.3, false)
-		p.L(24, 27, 30, 30, 1, "coat", -0.4, false)
-		p.L(40, 27, 34, 30, 1, "coat", -0.4, false)
-		p.spark(27, 30, 3, "purple")
-		p.spark(37, 30, 3, "purple")
-		p.E(32, 24, 2.5, 3.5, "coat", -0.4, false)
-		p.spark(32, 24, 2, "red")
-		p.PM([32, 1, 22, 12, 14, 34, 18, 40, 23, 22, 32, 13], "purple", 0.0)
-		p.EM(15, 53, 4, 4, "gold")
-		p.EM(15, 53, 1.5, 1.5, "red")
-		p.L(18, 55, 46, 55, 1, "gold", 0.1, false)
-		p.bitmap(3, 6, "bone", "..3../.343./..3../..2.."))
+		p.P([3, 66, 12, 46, 22, 38, 42, 38, 52, 46, 61, 66], "purple", -0.2)
+		_collar("purple", -0.1)
+		p.E(32, 32, 13, 14, "coat", -0.4)
+		p.P([22, 25, 42, 25, 41, 38, 32, 45, 23, 38], "skin", -0.2, false)
+		p.P([22, 36, 32, 40, 42, 36, 41, 51, 32, 66, 23, 51], "cloth", 0.05)
+		for x in [26, 29, 35, 38]:
+			p.L(x, 43, 32 + (x - 32) * 0.4, 60, 1, "cloth", -0.3, false)
+		p.L(23, 28, 30, 31, 1.4, "coat", -0.4, false)
+		p.L(41, 28, 34, 31, 1.4, "coat", -0.4, false)
+		p.spark(27, 32, 3, "purple")
+		p.spark(37, 32, 3, "purple")
+		_cracks("purple", [[24, 34, 26, 38], [40, 33, 39, 38]])
+		# Chifres de carneiro saindo por baixo da aba.
+		p.PM([18, 22, 6, 24, 2, 33, 6, 42, 12, 40, 9, 34, 11, 29, 19, 28], "bone", -0.12)
+		for q: Array in [[6, 27, 11, 30], [3, 33, 9, 34], [6, 40, 10, 36]]:
+			p.LM(q[0], q[1], q[2], q[3], 1, "bone", -0.4, false)
+		p.E(32, 21, 26, 4.5, "coat", -0.02)
+		p.P([20, 20, 22, 4, 42, 4, 44, 20], "coat", 0.04)
+		p.P([20, 13, 44, 13, 44, 18, 20, 18], "purple", 0.08)
+		p.E(32, 15.5, 3.5, 3, "gold", 0.1)
+		p.spark(32, 15, 2, "red")
+		p.EM(14, 55, 4, 4, "gold")
+		p.EM(14, 55, 1.5, 1.5, "red")
+		p.L(18, 57, 46, 57, 1, "gold", 0.1, false))
 
 
 func _enemies() -> void:
-	_portrait("coveiro", "bone", func() -> void:
-		p.L(52, 66, 53, 18, 3, "wood")
-		p.P([46, 2, 60, 2, 60, 15, 53, 22, 46, 15], "steel")
-		p.P([5, 66, 13, 50, 32, 45, 50, 50, 58, 66], "coat", 0.05)
+	_portrait("coveiro", "gold", func() -> void:
+		p.L(53, 66, 54, 20, 3, "wood")
+		p.P([47, 3, 61, 3, 61, 16, 54, 23, 47, 16], "steel")
+		p.P([5, 66, 13, 50, 32, 45, 50, 50, 58, 66], "coat", 0.02)
+		_collar("coat", 0.1)
 		p.P([26, 48, 38, 48, 34, 66, 30, 66], "cloth", -0.3)
-		p.P([21, 21, 43, 21, 42, 38, 36, 47, 28, 47, 22, 38], "elf", -0.05)
-		p.P([19, 25, 45, 23, 45, 31, 19, 32], "cloth", 0.05)
-		p.L(20, 29, 44, 27, 1, "cloth", -0.35, false)
-		p.L(27, 31, 26, 40, 2, "red", -0.1, false)
-		p.L(38, 30, 39, 37, 2, "red", -0.1, false)
-		p.L(28, 42, 36, 41, 1, "coat", -0.35, false)
-		p.E(32, 20, 25, 4, "coat", -0.12)
-		p.P([20, 19, 22, 8, 32, 5, 42, 8, 44, 19], "coat", 0.0)
-		p.grime(8, 50, 48, 14, "leather", 3, 0.05))
+		p.P([21, 22, 43, 22, 42, 39, 36, 49, 28, 49, 22, 39], "elf", -0.08)
+		p.P([19, 27, 45, 25, 45, 33, 19, 34], "cloth", 0.05)
+		p.L(20, 31, 44, 29, 1, "cloth", -0.35, false)
+		p.L(27, 33, 26, 42, 2, "red", -0.05, false)
+		p.L(38, 32, 39, 39, 2, "red", -0.05, false)
+		p.L(28, 44, 36, 43, 1.4, "coat", -0.35, false)
+		_hat("coat", "leather", 0.0)
+		p.L(9, 43, 9, 48, 1.5, "gold")
+		p.P([4, 48, 14, 48, 15, 61, 3, 61], "gold", -0.15)
+		p.P([6, 51, 12, 51, 12, 59, 6, 59], "gold", 0.35, false)
+		p.spark(9, 55, 5, "gold"))
 
 	_portrait("bandoleiro", "red", func() -> void:
 		p.P([4, 66, 12, 50, 32, 44, 52, 50, 60, 66], "leather", -0.1)
-		p.L(12, 51, 46, 66, 5, "wood")
-		p.L(52, 51, 18, 66, 5, "wood")
+		_collar("leather", 0.02)
+		p.L(12, 53, 46, 68, 5, "wood")
+		p.L(52, 53, 18, 68, 5, "wood")
 		for i in 5:
-			p.L(16 + i * 6, 51 + i * 2.7, 15 + i * 6, 55 + i * 2.7, 2, "gold", 0.1, false)
-			p.L(48 - i * 6, 51 + i * 2.7, 49 - i * 6, 55 + i * 2.7, 2, "gold", 0.1, false)
-		p.P([20, 20, 44, 20, 43, 37, 32, 48, 21, 37], "skin", -0.12)
-		p.PM([23, 25, 30, 28, 24, 31], "coat", -0.4, false)
-		p.spark(27, 28, 3, "red")
-		p.spark(37, 28, 3, "red")
-		p.spark(29, 22, 2, "red")
-		p.spark(36, 23, 2, "red")
-		p.P([23, 34, 41, 34, 39, 43, 32, 46, 25, 43], "coat", -0.4)
-		for x in [24, 28, 32, 36]:
-			p.P([x, 34, x + 4, 34, x + 2, 39], "bone", 0.15, false)
-		for x in [26, 30, 34]:
-			p.P([x, 45, x + 4, 45, x + 2, 40], "bone", 0.05, false)
-		p.E(32, 18, 31, 5, "gold", -0.28)
-		p.P([20, 18, 26, 2, 32, 0, 38, 2, 44, 18], "gold", -0.2)
-		p.P([21, 13, 43, 13, 44, 17, 20, 17], "red"))
+			p.L(16 + i * 6, 53 + i * 2.7, 15 + i * 6, 57 + i * 2.7, 2, "gold", 0.1, false)
+			p.L(48 - i * 6, 53 + i * 2.7, 49 - i * 6, 57 + i * 2.7, 2, "gold", 0.1, false)
+		p.P([20, 22, 44, 22, 43, 38, 32, 50, 21, 38], "skin", -0.14)
+		p.PM([22, 26, 30, 29, 24, 33], "coat", -0.4, false)
+		p.spark(27, 30, 3, "red")
+		p.spark(37, 30, 3, "red")
+		# Mandíbula de ferro com brasa por dentro.
+		p.P([20, 35, 44, 35, 43, 45, 37, 52, 27, 52, 21, 45], "steel", -0.05)
+		p.P([24, 38, 40, 38, 38, 47, 26, 47], "red", 0.3, false)
+		for x in [25, 29, 33, 37]:
+			p.P([x, 37, x + 3.4, 37, x + 1.7, 43], "steel", 0.3, false)
+		for x in [27, 31, 35]:
+			p.P([x, 48, x + 3.4, 48, x + 1.7, 42], "steel", 0.15, false)
+		p.PM([20, 34, 23, 34, 23, 37, 20, 37], "gold", 0.1, false)
+		_cracks("gold", [[25, 24, 28, 27], [39, 25, 41, 29]])
+		_hat("gold", "red", -0.3))
 
 	_portrait("viuva", "purple", func() -> void:
-		p.P([8, 66, 12, 24, 22, 6, 32, 2, 42, 6, 52, 24, 56, 66], "coat", -0.1)
+		p.P([8, 66, 11, 26, 20, 12, 44, 12, 53, 26, 56, 66], "coat", -0.1)
 		p.P([27, 42, 37, 42, 38, 54, 26, 54], "cloth", -0.2)
 		p.P([10, 66, 20, 54, 32, 50, 44, 54, 54, 66], "purple", -0.25)
-		p.P([20, 18, 32, 11, 44, 18, 42, 34, 32, 46, 22, 34], "cloth", 0.12)
-		p.EM(26.5, 27, 4.5, 3.5, "coat", -0.4, false)
-		p.spark(27, 27, 2, "cloth")
-		p.spark(37, 27, 2, "cloth")
-		p.L(26, 31, 25, 39, 1, "coat", -0.4, false)
-		p.L(38, 31, 39, 40, 1, "coat", -0.4, false)
-		p.P([29, 38, 32, 37, 35, 38, 32, 41], "red", 0.05, false)
-		p.L(24, 51, 40, 51, 4, "gold", -0.1)
-		p.L(38, 52, 46, 66, 4, "gold", -0.15)
-		for y in range(16, 27, 2):
+		p.P([20, 22, 32, 17, 44, 22, 42, 36, 32, 49, 22, 36], "cloth", 0.12)
+		p.EM(26.5, 30, 4.8, 3.8, "coat", -0.45, false)
+		p.spark(27, 30, 3, "red")
+		p.spark(37, 30, 3, "red")
+		p.L(26, 34, 25, 42, 1.2, "coat", -0.4, false)
+		p.L(38, 34, 39, 43, 1.2, "coat", -0.4, false)
+		p.P([28, 41, 32, 39.5, 36, 41, 32, 44.5], "red", 0.05, false)
+		p.L(24, 53, 40, 53, 4, "gold", -0.1)
+		p.L(38, 54, 46, 68, 4, "gold", -0.15)
+		p.PM([22, 16, 14, 26, 11, 62, 18, 58, 20, 28], "coat", 0.05)
+		# Chapéu de luto com rosas.
+		p.E(32, 17, 28, 5.5, "coat", 0.02)
+		p.P([22, 16, 24, 5, 40, 5, 42, 16], "coat", 0.08)
+		p.P([22, 11, 42, 11, 42, 15, 22, 15], "purple", 0.05)
+		for q: Array in [[20, 13, 5], [28, 11, 4], [15, 17, 3.5]]:
+			p.E(q[0], q[1], q[2], q[2], "red", 0.02)
+			p.E(q[0], q[1], q[2] * 0.4, q[2] * 0.4, "red", 0.3, false)
+		for y in range(23, 28, 2):
 			for x in range(20 + (y / 2) % 2 * 2, 45, 4):
-				p.put(x, y, p.INK)
-		p.PM([32, 2, 20, 8, 14, 30, 12, 60, 18, 56, 21, 20, 32, 12], "coat", 0.0)
-		p.E(24, 11, 5, 5, "red")
-		p.E(24, 11, 2, 2, "red", 0.25, false)
-		p.E(32, 7, 4, 4, "red", -0.1))
+				p.dot(x, y, p.INK))
 
 	_portrait("oco", "green", func() -> void:
 		p.P([8, 66, 18, 52, 32, 47, 46, 52, 56, 66], "wood", -0.15)
-		p.PM([22, 27, 1, 18, 21, 38], "wood", 0.05)
-		p.P([20, 16, 32, 9, 44, 16, 43, 35, 32, 50, 21, 35], "wood", 0.18)
-		for q: Array in [[24, 17, 26, 24], [30, 12, 29, 21], [36, 13, 37, 22], [41, 20, 39, 26], [24, 36, 28, 44], [40, 36, 36, 45]]:
+		p.PM([22, 29, 1, 20, 21, 40], "wood", 0.05)
+		p.P([20, 17, 32, 11, 44, 17, 43, 37, 32, 53, 21, 37], "wood", 0.14)
+		for q: Array in [[24, 18, 26, 25], [30, 13, 29, 22], [36, 14, 37, 23], [41, 21, 39, 27], [24, 38, 28, 47], [40, 38, 36, 48]]:
 			p.L(q[0], q[1], q[2], q[3], 1, "wood", -0.35, false)
-		p.EM(26, 28, 4, 5.5, "coat", -0.45)
-		p.E(32, 41, 3.5, 5, "coat", -0.45)
-		p.spark(26, 30, 1, "green")
-		p.spark(38, 30, 1, "green")
-		p.LM(22, 16, 13, 8, 3, "wood")
-		p.LM(13, 8, 9, -2, 2, "wood")
-		p.LM(14, 9, 4, 9, 2, "wood")
-		p.LM(26, 12, 23, 1, 2, "wood")
-		p.EM(5, 8, 2, 2, "red")
-		p.EM(23, 2, 2, 2, "red")
-		p.EM(20, 50, 4, 2.5, "green", 0.1)
-		p.E(43, 18, 3, 2, "green", 0.1))
+		p.EM(26, 30, 4.5, 5.5, "coat", -0.45)
+		p.E(32, 44, 4, 5.5, "coat", -0.45)
+		p.spark(26, 31, 4, "gold")
+		p.spark(38, 31, 4, "gold")
+		p.spark(32, 45, 4, "red")
+		_cracks("gold", [[32, 22, 31, 28], [31, 28, 33, 33], [23, 60, 28, 54], [28, 54, 32, 62], [42, 62, 38, 55]])
+		p.LM(22, 18, 13, 9, 3, "wood")
+		p.LM(13, 9, 9, -2, 2, "wood")
+		p.LM(14, 10, 3, 10, 2, "wood")
+		p.LM(26, 14, 23, 1, 2, "wood")
+		p.EM(4, 9, 2.4, 2.4, "red", 0.1)
+		p.EM(23, 2, 2.4, 2.4, "red", 0.1)
+		p.EM(20, 52, 4, 2.5, "green", 0.1))
 
 	_portrait("xerife", "steel", func() -> void:
 		p.P([4, 66, 12, 50, 32, 45, 52, 50, 60, 66], "steel", -0.22)
-		p.P([26, 46, 38, 46, 34, 66, 30, 66], "cloth", 0.0)
-		p.P([30, 48, 34, 48, 35, 62, 32, 66, 29, 62], "red", -0.1)
-		p.P([20, 20, 44, 20, 43, 36, 37, 47, 27, 47, 21, 36], "cloth", 0.12)
-		p.P([24, 28, 40, 28, 40, 30, 24, 30], "cloth", -0.2, false)
-		p.P([26, 37, 38, 37, 37, 39, 27, 39], "cloth", -0.15, false)
-		for y in range(24, 44, 4):
-			p.L(22, y, 24, y + 1, 1, "red", -0.15, false)
-			p.L(42, y, 40, y + 1, 1, "red", -0.15, false)
-		p.E(32, 20, 28, 5, "coat", -0.05)
-		p.P([19, 20, 21, 3, 32, 6, 43, 3, 45, 20], "coat", 0.08)
-		p.P([19, 15, 45, 15, 45, 19, 19, 19], "leather")
-		_star(32, 11, 6, "gold")
-		_star(16, 57, 6, "gold"))
+		_collar("coat", 0.12)
+		p.P([26, 48, 38, 48, 34, 66, 30, 66], "cloth", 0.0)
+		p.P([30, 50, 34, 50, 35, 63, 32, 67, 29, 63], "red", -0.1)
+		p.P([20, 22, 44, 22, 43, 38, 37, 49, 27, 49, 21, 38], "cloth", 0.1)
+		p.L(21, 31, 43, 29, 1, "cloth", -0.35, false)
+		p.L(22, 40, 41, 37, 1, "cloth", -0.35, false)
+		p.L(24, 45, 40, 43, 1, "cloth", -0.35, false)
+		# Sem rosto: só uma fenda acesa.
+		p.P([24, 32, 32, 34, 40, 32, 39, 35, 32, 37, 25, 35], "coat", -0.45, false)
+		_cracks("red", [[26, 34, 32, 35.5], [32, 35.5, 38, 34]])
+		p.spark(32, 35, 3, "red")
+		_hat("coat", "leather", 0.06)
+		_star(32, 13, 7, "gold")
+		_star(14, 57, 7, "gold")
+		p.spark(14, 57, 2, "red"))
 
 	_portrait("madre", "red", func() -> void:
-		for i in 28:
-			var a := i * TAU / 28.0
-			p.L(32 + cos(a) * 24, 27 + sin(a) * 24, 32 + cos(a) * (30 if i % 2 == 0 else 27), 27 + sin(a) * (30 if i % 2 == 0 else 27), 1, "gold", 0.0, false)
-		p.P([6, 66, 14, 30, 22, 8, 32, 3, 42, 8, 50, 30, 58, 66], "coat", -0.08)
-		p.P([20, 14, 32, 8, 44, 14, 45, 38, 32, 54, 19, 38], "cloth", 0.08)
-		p.P([23, 22, 32, 17, 41, 22, 40, 34, 32, 43, 24, 34], "skin", -0.05)
-		p.P([24, 24, 30, 27, 30, 29, 24, 28], "coat", -0.4, false)
-		p.P([40, 24, 34, 27, 34, 29, 40, 28], "coat", -0.4, false)
-		p.L(27, 29, 26, 37, 2, "red", 0.0, false)
-		p.L(37, 29, 38, 36, 2, "red", 0.0, false)
-		p.P([26, 36, 38, 36, 38, 39, 26, 39], "bone", 0.2, false)
-		p.L(26, 38, 38, 38, 1, "coat", -0.4, false)
-		for x in [28, 31, 34, 37]:
-			p.L(x, 35, x, 40, 1, "coat", -0.4, false)
-		p.L(32, 51, 32, 66, 3, "gold")
-		p.L(27, 57, 37, 57, 3, "gold"))
+		# Asas de latão e auréola partida.
+		for i in 6:
+			p.LM(16, 46 - i * 2, 1 + i * 1.5, 48 - i * 8, 3.4 - i * 0.2, "gold" if i % 2 == 0 else "steel", -0.15)
+		for i in 26:
+			if i % 9 < 7:
+				var a := i * TAU / 26.0
+				p.E(32 + cos(a) * 19, 20 + sin(a) * 18, 1.6, 1.6, "gold", 0.25, false)
+		p.P([8, 66, 16, 32, 23, 11, 32, 6, 41, 11, 48, 32, 56, 66], "coat", -0.05)
+		p.P([21, 17, 32, 11, 43, 17, 44, 40, 32, 56, 20, 40], "cloth", 0.08)
+		p.P([23, 24, 32, 19, 41, 24, 40, 36, 32, 46, 24, 36], "skin", -0.05)
+		p.PM([24, 26, 30, 29, 30, 32, 24, 31], "coat", -0.4, false)
+		p.spark(27, 30, 2, "red")
+		p.spark(37, 30, 2, "red")
+		p.LM(27, 32, 26, 40, 1.6, "red", 0.1, false)
+		p.P([26, 38, 38, 38, 37, 42, 27, 42], "coat", -0.4, false)
+		for x in [27, 30, 33, 36]:
+			p.P([x, 38, x + 2.4, 38, x + 1.2, 41], "bone", 0.25, false)
+		p.L(32, 53, 32, 68, 3, "gold")
+		p.L(27, 59, 37, 59, 3, "gold")
+		p.spark(32, 59, 2, "red"))
 
 	_portrait("carrasco", "bone", func() -> void:
-		p.L(54, 66, 50, 10, 3, "wood")
-		p.P([48, 4, 60, 2, 63, 14, 59, 26, 50, 20], "steel", 0.05)
-		p.L(61, 6, 60, 24, 2, "red", 0.0, false)
-		p.P([2, 66, 10, 50, 32, 44, 50, 50, 56, 66], "cloth", -0.05)
-		p.P([10, 52, 32, 47, 50, 52, 49, 57, 32, 52, 11, 57], "leather")
-		p.P([19, 24, 45, 24, 47, 46, 40, 54, 24, 54, 17, 46], "coat", 0.04)
+		p.L(55, 66, 52, 12, 3, "wood")
+		p.P([49, 5, 61, 2, 64, 14, 60, 28, 51, 21], "steel", 0.05)
+		_cracks("red", [[60, 6, 61, 14], [61, 14, 58, 25]])
+		p.P([2, 66, 9, 50, 32, 44, 51, 50, 57, 66], "coat", 0.02)
+		p.PM([4, 60, 9, 48, 20, 46, 24, 58], "steel", -0.1)
+		p.EM(13, 53, 2, 2, "gold", 0.1)
+		p.P([19, 24, 45, 24, 47, 46, 40, 56, 24, 56, 17, 46], "coat", 0.04)
 		p.E(32, 22, 14, 15, "coat", 0.08)
-		p.P([20, 24, 44, 24, 44, 44, 20, 44], "coat", 0.06, false)
-		p.P([22, 26, 42, 26, 41, 35, 34, 34, 32, 37, 30, 34, 23, 35], "bone", -0.05)
-		p.P([24, 28, 30, 30, 29, 33, 25, 32], "coat", -0.45, false)
-		p.P([40, 28, 34, 30, 35, 33, 39, 32], "coat", -0.45, false)
+		# Máscara de ferro com fornalha na boca.
+		p.P([21, 23, 43, 23, 43, 42, 38, 51, 26, 51, 21, 42], "steel", 0.0)
+		p.L(32, 23, 32, 36, 1, "steel", -0.35, false)
+		p.PM([23, 28, 30, 30, 29, 33, 24, 32], "coat", -0.45, false)
 		p.spark(27, 31, 3, "red")
 		p.spark(37, 31, 3, "red")
-		for y in range(38, 52, 4):
-			p.L(30, y, 34, y + 1, 1, "leather", 0.25, false)
-		p.L(32, 37, 32, 53, 1, "coat", -0.35, false)
-		p.L(18, 50, 46, 50, 3, "leather", 0.05)
-		p.grime(16, 8, 32, 44, "cloth", 3, 0.05))
+		p.P([25, 38, 39, 38, 37, 48, 27, 48], "red", 0.3, false)
+		for x in [27, 30, 34, 37]:
+			p.L(x, 37, x, 49, 1.6, "steel", -0.3, false)
+		p.EM(23.5, 25.5, 1, 1, "gold", 0.2, false)
+		p.PM([20, 14, 12, 10, 9, 0, 16, 5, 25, 9], "bone", -0.1))
+
 	_portrait("barao", "red", func() -> void:
-		p.glow(32, 26, 44, "red", 3.6)
+		p.PM([2, 60, 0, 34, 6, 42, 7, 24, 13, 36, 17, 24, 22, 44], "red", 0.1, false)
+		p.PM([5, 60, 5, 46, 9, 38, 12, 46, 17, 38, 20, 52], "gold", 0.15, false)
 		p.P([4, 66, 12, 50, 32, 45, 52, 50, 60, 66], "coat", -0.08)
-		p.PM([26, 46, 14, 50, 24, 62], "red", -0.1)
-		p.P([27, 47, 37, 47, 34, 66, 30, 66], "cloth", 0.08)
-		p.PM([32, 51, 25, 48, 25, 55], "gold")
-		p.PM([22, 19, 10, 12, 7, -1, 14, 6, 26, 11], "bone", 0.05)
-		p.P([20, 17, 32, 9, 44, 17, 43, 34, 32, 49, 21, 34], "red", 0.06)
-		p.P([20, 18, 32, 9, 44, 18, 38, 18, 32, 25, 26, 18], "coat", -0.2)
-		p.PM([22, 23, 30, 28, 29, 31, 23, 28], "coat", -0.4, false)
-		p.spark(27, 28, 2, "gold")
-		p.spark(37, 28, 2, "gold")
-		p.P([22, 36, 27, 34, 32, 36, 37, 34, 42, 36, 37, 38, 32, 37, 27, 38], "coat", -0.3, false)
-		p.P([26, 39, 38, 39, 32, 43], "bone", 0.2)
-		p.P([30, 44, 34, 44, 32, 53], "coat", -0.2)
-		p.L(32, 29, 32, 34, 1, "red", -0.3, false))
+		_collar("red", -0.12)
+		p.P([27, 49, 37, 49, 34, 66, 30, 66], "cloth", 0.08)
+		p.PM([32, 53, 25, 50, 25, 57], "gold")
+		p.PM([22, 20, 10, 14, 5, -1, 14, 7, 27, 11], "coat", 0.1)
+		p.PM([10, 14, 5, -1, 11, 5, 15, 13], "gold", 0.05, false)
+		p.P([20, 18, 32, 10, 44, 18, 43, 35, 32, 51, 21, 35], "red", 0.04)
+		p.P([20, 19, 32, 10, 44, 19, 38, 19, 32, 26, 26, 19], "coat", -0.2)
+		p.PM([22, 24, 30, 29, 29, 32, 23, 29], "coat", -0.4, false)
+		p.spark(27, 30, 3, "gold")
+		p.spark(37, 30, 3, "gold")
+		p.P([22, 37, 27, 35, 32, 37, 37, 35, 42, 37, 37, 39, 32, 38, 27, 39], "coat", -0.3, false)
+		p.P([25, 40, 39, 40, 32, 45], "bone", 0.2)
+		p.L(29, 41, 29, 43, 1, "coat", -0.4, false)
+		p.L(35, 41, 35, 43, 1, "coat", -0.4, false)
+		p.P([30, 46, 34, 46, 32, 55], "coat", -0.2)
+		_cracks("gold", [[24, 33, 26, 37], [40, 32, 38, 36], [32, 28, 31, 33]]))
 
 
 func _star(cx: float, cy: float, r: float, ramp: String) -> void:
@@ -274,8 +339,13 @@ func _star(cx: float, cy: float, r: float, ramp: String) -> void:
 
 func _card(id: String, ramp: String, draw: Callable) -> void:
 	p.begin(64, 74, hash(id))
-	p.rays(32, 36, ramp, 14)
 	draw.call()
+	p.rim(ramp)
+	var figure := p.img
+	p.begin(64, 74, hash(id))
+	p.rays(32, 36, ramp, 14)
+	p.halo(32, 36, 27, ramp)
+	p.img.blend_rect(figure, Rect2i(Vector2i.ZERO, figure.get_size()), Vector2i.ZERO)
 	p.save(ART + "cards/%s.png" % id)
 
 
@@ -342,7 +412,6 @@ func _cards_lead() -> void:
 		p.E(45, 17, 3.5, 3.5, "cyan", 0.1)
 		p.L(24, 48, 28, 54, 2, "steel"))
 	_card("ultima", "red", func() -> void:
-		p.glow(32, 36, 46, "red", 3.4)
 		_bullet(32, 6, 14, 62, "red", "gold")
 		p.E(32, 45, 8, 7, "bone", 0.12)
 		p.P([28, 49, 36, 49, 35, 55, 29, 55], "bone", 0.05)
@@ -428,7 +497,6 @@ func _cards_curse() -> void:
 			p.spark(x - 3, y + 9, 1, "green")
 			p.spark(x + 4, y + 9, 1, "green"))
 	_card("contrato", "red", func() -> void:
-		p.glow(32, 62, 60, "red", 3.6)
 		p.P([10, 10, 52, 6, 55, 58, 14, 62], "bone", 0.05)
 		for y in [18, 23, 28]:
 			p.L(18, y, 47, y - 2, 1, "bone", -0.35, false)
@@ -608,30 +676,35 @@ func _box(x: int, y: int, bw: int, bh: int, c: Color) -> void:
 			p.put(xx, yy, c)
 
 
-func _nine(id: String, fill: String, level: int, edge: String, lift: int) -> void:
+func _nine(id: String, fill: String, level: int, edge: String, lift: int, gem := "red") -> void:
 	p.begin(24, 24)
-	_box(1, 0, 22, 24, p.INK)
-	_box(0, 1, 24, 22, p.INK)
-	_box(1, 1, 22, 22, p.col(edge, 2 + lift))
-	_box(1, 1, 22, 1, p.col(edge, 3 + lift))
-	_box(1, 1, 1, 22, p.col(edge, 3 + lift))
-	_box(1, 22, 22, 1, p.col(edge, 1 + lift))
-	_box(22, 1, 1, 22, p.col(edge, 1 + lift))
-	_box(2, 2, 20, 20, p.INK)
-	_box(3, 3, 18, 18, p.col(fill, level))
-	_box(3, 3, 18, 1, p.col(fill, level + 1))
-	_box(3, 20, 18, 1, p.col(fill, maxi(level - 1, 0)))
-	for q: Array in [[1, 1], [21, 1], [1, 21], [21, 21]]:
-		_box(q[0], q[1], 2, 2, p.col(edge, 4))
+	for y in 24:
+		for x in 24:
+			var side := mini(mini(x, 23 - x), mini(y, 23 - y))
+			var corner := mini(x, 23 - x) + mini(y, 23 - y)
+			var d := mini(side, corner - 4)
+			if d < 0:
+				continue
+			var lit := x + y < 23
+			if d == 0 or d == 3:
+				p.put(x, y, p.INK)
+			elif d == 1:
+				p.put(x, y, p.col(edge, (4 if lit else 2) + lift))
+			elif d == 2:
+				p.put(x, y, p.col(edge, (2 if lit else 1) + lift))
+			else:
+				p.put(x, y, p.col(fill, level + (1 if y == 4 else 0)))
+	for q: Array in [[4, 4], [18, 4], [4, 18], [18, 18]]:
+		_box(q[0], q[1], 2, 2, p.col(gem, 3))
+		p.put(q[0], q[1], p.col(gem, 4))
 	p.save(ART + "ui/%s.png" % id)
 
-
 func _frames() -> void:
-	_nine("panel", "night", 1, "leather", 0)
+	_nine("panel", "night", 1, "gold", -1)
 	_nine("button", "leather", 1, "gold", -1)
-	_nine("button_hover", "leather", 2, "gold", 0)
-	_nine("button_pressed", "red", 1, "gold", 0)
-	_nine("button_disabled", "night", 1, "coat", 0)
+	_nine("button_hover", "red", 1, "gold", 0, "gold")
+	_nine("button_pressed", "red", 2, "gold", 0, "gold")
+	_nine("button_disabled", "night", 1, "coat", 0, "coat")
 	_nine("frame", "night", 0, "gold", -1)
 	p.begin(24, 24)
 	for i in 24:
@@ -640,26 +713,21 @@ func _frames() -> void:
 				p.put(q[0], q[1], p.col("gold", 4))
 	p.save(ART + "ui/focus.png")
 
-	# Cartas: papel velho por fora, filete do naipe, janela para a ilustração.
+	# Cartas: metal dourado chanfrado por fora, filete do naipe, janela para a ilustração.
 	for s: Array in [["chumbo", "gold"], ["praga", "green"], ["sudario", "purple"]]:
 		p.begin(72, 100, 5)
-		p.P([2, 0, 70, 0, 72, 2, 72, 98, 70, 100, 2, 100, 0, 98, 0, 2], "bone", 0.12, false)
-		p.grime(0, 0, 72, 100, "bone", 1, 0.03)
-		_box(3, 3, 66, 94, p.INK)
+		_plate()
 		_box(4, 4, 64, 92, p.col(s[1], 2))
 		_box(4, 4, 64, 1, p.col(s[1], 3))
 		_box(4, 4, 1, 92, p.col(s[1], 3))
 		_box(5, 5, 62, 74, p.INK)
 		_box(5, 80, 62, 15, p.col(s[1], 0))
 		_box(5, 80, 62, 1, p.col(s[1], 1))
-		for i in 72:
-			p.put(i, 0, p.col("bone", 4) if i > 1 and i < 70 else Color.TRANSPARENT)
-			p.put(i, 99, p.col("bone", 1) if i > 1 and i < 70 else Color.TRANSPARENT)
+		_corners()
 		p.save(ART + "ui/card_%s.png" % s[0])
 
 	p.begin(72, 100, 5)
-	p.P([2, 0, 70, 0, 72, 2, 72, 98, 70, 100, 2, 100, 0, 98, 0, 2], "bone", 0.05, false)
-	_box(3, 3, 66, 94, p.INK)
+	_plate()
 	for y in range(4, 96):
 		for x in range(4, 68):
 			var d := (absi((x - 36) % 12) + absi((y - 50) % 12)) % 12
@@ -677,11 +745,13 @@ func _frames() -> void:
 	p.P([36, 51, 34, 55, 38, 55], "coat", -0.45, false)
 	for x in [32, 36, 40]:
 		p.L(x, 59, x, 65, 1, "coat", -0.4, false)
+	p.PM([26, 40, 17, 35, 14, 24, 21, 30, 31, 34], "gold", -0.05)
+	_corners()
 	p.save(ART + "ui/card_back.png")
 
 	for s: Array in [["chumbo", "gold"], ["praga", "green"], ["sudario", "purple"]]:
 		p.begin(38, 54, 5)
-		p.P([1, 0, 37, 0, 38, 1, 38, 53, 37, 54, 1, 54, 0, 53, 0, 1], "bone", 0.05, false)
+		p.P([4, 0, 34, 0, 38, 4, 38, 50, 34, 54, 4, 54, 0, 50, 0, 4], "gold", 0.0, false)
 		_box(2, 2, 34, 50, p.INK)
 		for y in range(3, 51):
 			for x in range(3, 35):
@@ -697,32 +767,69 @@ func _frames() -> void:
 	p.save(ART + "ui/badge.png")
 
 
-func _scenery() -> void:
-	# Lua que é quase uma caveira.
-	p.begin(120, 120, 9)
-	p.E(60, 60, 56, 56, "red", 0.12, false)
-	for q: Array in [[41, 54, 13, 14], [80, 54, 13, 14], [60, 78, 5, 8]]:
-		p.E(q[0], q[1], q[2], q[3], "red", -0.22, false)
-	for q: Array in [[24, 74, 6, 5], [92, 82, 7, 5], [62, 20, 9, 5], [34, 28, 5, 4], [86, 28, 4, 3], [50, 98, 4, 3], [74, 100, 5, 3], [62, 97, 3, 4]]:
-		p.E(q[0], q[1], q[2], q[3], "red", -0.12, false)
-	p.save(ART + "scene/moon.png")
+## Chapa de ouro velho com cantos cortados.
+func _plate() -> void:
+	p.P([6, 0, 66, 0, 72, 6, 72, 94, 66, 100, 6, 100, 0, 94, 0, 6], "gold", 0.02, false)
+	p.grime(0, 0, 72, 100, "gold", 0, 0.03)
+	p.P([7, 2, 65, 2, 70, 7, 70, 93, 65, 98, 7, 98, 2, 93, 2, 7], "gold", -0.28, false)
+	_box(3, 3, 66, 94, p.INK)
 
-	# Mesas de pedra ao longe.
+
+## Cantoneiras com pregos.
+func _corners() -> void:
+	for q: Array in [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]]:
+		var fx: int = q[0]
+		var fy: int = q[1]
+		var pts := []
+		for v: Array in [[6, 0], [16, 0], [16, 3], [12, 4], [4, 12], [3, 16], [0, 16], [0, 6]]:
+			pts.append(72 - v[0] if fx else v[0])
+			pts.append(100 - v[1] if fy else v[1])
+		p.P(pts, "gold", 0.12, false)
+		p.put(66 if fx else 5, 94 if fy else 5, p.INK)
+
+
+func _scenery() -> void:
+	# O sol que não nasce: eclipse com coroa de fogo e chifres.
+	p.begin(180, 180, 9)
+	for y in 180:
+		for x in 180:
+			var v := Vector2(x + 0.5 - 90, y + 0.5 - 90)
+			var a := v.angle()
+			var flare := 62.0 + 9.0 * absf(sin(a * 9.0)) + 7.0 * absf(sin(a * 5.0 + 1.0)) + 4.0 * sin(a * 23.0)
+			var d := v.length()
+			if d < 50.0:
+				p.put(x, y, p.tone("night", 0.16 + 0.0022 * (v.x * 0.6 - v.y) * -1.0, x, y))
+			elif d < 53.0:
+				p.put(x, y, p.col("gold", 4))
+			elif d < flare:
+				var heat := 1.0 - (d - 53.0) / (flare - 53.0)
+				p.put(x, y, p.tone("gold" if heat > 0.55 else "red", 0.35 + heat * 0.65, x, y, 1.0))
+	# Caveira apagada no disco.
+	for q: Array in [[74, 84, 11, 12], [106, 84, 11, 12], [90, 106, 4, 7]]:
+		p.E(q[0], q[1], q[2], q[3], "coat", -0.45, false)
+	for x in [78, 84, 90, 96, 102]:
+		p.L(x, 120, x, 127, 2, "coat", -0.4, false)
+	p.save(ART + "scene/sun.png")
+
+	# Cânions ao longe, acesos pelo poente.
 	p.begin(960, 130, 11)
 	for m: Array in [[-20, 190, 46], [150, 120, 70], [330, 210, 34], [560, 130, 62], [690, 200, 40], [860, 140, 74]]:
 		var x: int = m[0]
 		var mw: int = m[1]
 		var t: int = m[2]
-		p.P([x, 130, x + 14, t + 18, x + 26, t + 14, x + 30, t, x + mw - 34, t + 2, x + mw - 26, t + 16, x + mw - 10, t + 22, x + mw, 130], "night", 0.12, false)
+		p.P([x, 130, x + 14, t + 18, x + 26, t + 14, x + 30, t, x + mw - 34, t + 2, x + mw - 26, t + 16, x + mw - 10, t + 22, x + mw, 130], "mesa", 0.0, false)
+		for i in 4:
+			p.L(x + 28 - i * 2, t + 12 + i * 13, x + mw - 30 + i * 3, t + 13 + i * 13, 1.5, "mesa", -0.32, false)
+		p.L(x + 31, t + 1, x + mw - 35, t + 3, 1.5, "mesa", 0.45, false)
 	p.save(ART + "scene/far.png")
-
 	# Última Graça.
 	p.begin(960, 190, 12)
-	for b: Array in [[20, 70, 86, 0], [104, 92, 104, 1], [212, 60, 70, 0], [640, 84, 98, 1], [736, 64, 76, 0], [812, 100, 92, 1]]:
+	for b: Array in [[20, 70, 86, 0], [104, 92, 104, 1], [212, 60, 70, 0], [812, 100, 92, 1], [910, 60, 70, 0]]:
 		_house(b[0], b[1], b[2], b[3])
 	_church(300)
 	_gallows(500)
 	_tower(580)
+	_train(636)
 	_box(0, 178, 960, 12, p.col("night", 0))
 	p.save(ART + "scene/town.png")
 
@@ -823,6 +930,37 @@ func _tower(x: int) -> void:
 	p.P([x - 4, 80, x + 21, 60, x + 46, 80], "night", 0.12, false)
 
 
+## Locomotiva do Barão: caldeira acesa, cara de demônio e fumaça com brasa.
+func _train(x: int) -> void:
+	for i in 16:
+		var s := i / 15.0
+		p.E(x + 34 - s * 70 + sin(i * 1.9) * 7, 92 - s * 72 + cos(i * 2.7) * 4, 6 + s * 17, 4 + s * 8, "night" if i > 1 else "red", -0.08 + 0.05 * sin(i * 2.3), false)
+	p.P([x + 100, 166, x + 100, 104, x + 94, 98, x + 160, 98, x + 154, 104, x + 154, 166], "night", 0.1)
+	p.P([x + 110, 112, x + 144, 112, x + 144, 132, x + 110, 132], "gold", 0.05)
+	p.L(x + 127, 112, x + 127, 132, 2, "night", -0.2, false)
+	p.P([x + 20, 160, x + 20, 122, x + 100, 122, x + 100, 160], "steel", -0.2)
+	for i in 3:
+		p.L(x + 44 + i * 18, 122, x + 44 + i * 18, 160, 3, "gold", -0.15, false)
+	p.P([x + 28, 122, x + 24, 96, x + 44, 96, x + 40, 122], "steel", -0.22)
+	p.L(x + 23, 96, x + 45, 96, 4, "gold", -0.1)
+	p.E(x + 74, 119, 8, 7, "gold", -0.1)
+	p.E(x + 20, 141, 14, 20, "steel", -0.12)
+	p.P([x + 12, 128, x + 2, 118, x - 1, 104, x + 9, 112, x + 20, 122], "bone", -0.1)
+	p.E(x + 14, 136, 3.5, 3, "red", 0.35)
+	p.E(x + 24, 136, 3.5, 3, "red", 0.35)
+	p.P([x + 9, 145, x + 30, 145, x + 27, 156, x + 12, 156], "red", 0.3)
+	for i in 4:
+		p.P([x + 9 + i * 5.3, 145, x + 14 + i * 5.3, 145, x + 11.6 + i * 5.3, 151], "steel", 0.2, false)
+	p.P([x - 8, 178, x + 10, 160, x + 34, 160, x + 34, 178], "gold", -0.2)
+	for wx: int in [x + 50, x + 78, x + 114, x + 142]:
+		p.E(wx, 167, 11, 11, "night", 0.05)
+		p.E(wx, 167, 8, 8, "red", -0.15, false)
+		p.E(wx, 167, 3, 3, "gold", 0.0)
+	p.L(x + 50, 167, x + 142, 167, 2, "gold", 0.0)
+	for i in 10:
+		p.spark(x + 30 - i * 4 + (i * 7) % 11, 88 - i * 8, 1, "gold")
+
+
 func _branch(at: Vector2, angle: float, reach: float, wide: float) -> void:
 	if reach < 5.0:
 		return
@@ -855,6 +993,20 @@ func _table() -> void:
 					p.put(x, y, p.col("red", 0 if (x + y) % 2 else 1))
 	for q: Array in [[330, 20, 352, 34], [640, 60, 625, 82], [480, 16, 486, 30]]:
 		p.L(q[0], q[1], q[2], q[3], 1, "wood", -0.45, false)
+	for i in 40:
+		var a := i * TAU / 40.0
+		var b := (i + 1) * TAU / 40.0
+		for r: Array in [[92.0, 30.0], [84.0, 27.0]]:
+			p.L(480 + cos(a) * r[0], 96 + sin(a) * r[1], 480 + cos(b) * r[0], 96 + sin(b) * r[1], 1.6, "red", -0.05 + 0.2 * sin(i * 1.7), false)
+	for i in 5:
+		var a := i * TAU / 5.0 - PI / 2.0
+		var b := (i + 2) * TAU / 5.0 - PI / 2.0
+		p.L(480 + cos(a) * 84, 96 + sin(a) * 27, 480 + cos(b) * 84, 96 + sin(b) * 27, 1.4, "red", 0.0, false)
+	_box(0, 1, 960, 3, p.col("gold", 2))
+	_box(0, 1, 960, 1, p.col("gold", 4))
+	_box(0, 4, 960, 1, p.INK)
+	for x in range(20, 960, 40):
+		p.E(x, 6, 3, 3, "gold", 0.05)
 	p.save(ART + "scene/table.png")
 
 	p.begin(26, 40, 4)
@@ -868,7 +1020,7 @@ func _table() -> void:
 
 func _scene_fire() -> void:
 	p.begin(200, 110, 31)
-	p.glow(100, 78, 105, "red", 2.4)
+	p.glow(100, 84, 125, "mesa", 2.4)
 	for q: Array in [[18, 96, 1.4], [178, 98, 1.75]]:
 		_branch(Vector2(q[0], q[1]), -q[2], 24, 6)
 	p.P([-2, 112, -2, 94, 60, 88, 140, 88, 202, 95, 202, 112], "leather", -0.22, false)
@@ -891,7 +1043,7 @@ func _scene_fire() -> void:
 
 func _scene_merchant() -> void:
 	p.begin(200, 110, 32)
-	p.glow(100, 50, 110, "purple", 2.0)
+	p.glow(100, 80, 120, "mesa", 2.6)
 	p.P([-2, 112, -2, 96, 90, 91, 202, 97, 202, 112], "leather", -0.25, false)
 	p.P([40, 84, 44, 34, 60, 20, 100, 16, 140, 20, 156, 34, 160, 84], "cloth", -0.12)
 	for x in [66, 100, 134]:
@@ -968,9 +1120,9 @@ func _logo() -> void:
 			var local := (y - (2 if y < 48 else 50)) / 44.0
 			var edge := y == 0 or flat.get_pixel(x, y - 1).a == 0.0
 			var light := 1.0 - local * 0.75
-			var c := p.tone("bone", light, x, y, 0.8) if local < 0.62 else p.tone("red", 1.25 - local * 0.7, x, y, 0.9)
+			var c := p.tone("gold", light + 0.08, x, y, 0.8) if local < 0.62 else p.tone("red", 1.25 - local * 0.7, x, y, 0.9)
 			if local < 0.12 or edge:
-				c = p.col("bone", 4)
+				c = p.col("gold", 4)
 			p.put(x, y, c)
 	# Furos de bala.
 	for q: Array in [[92, 20], [214, 70], [262, 24]]:

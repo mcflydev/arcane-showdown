@@ -47,14 +47,14 @@ func _build() -> void:
 	view.add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -48, 0)
-	sun.light_color = Color("ffe2b8")
+	sun.light_color = Color("ffbe7a")
 	sun.light_energy = 2.3
 	view.add_child(sun)
 	view.add_child(tilt)
 	tilt.add_child(drum)
 
 	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color("666d80")
+	steel.albedo_color = Color("77706f")
 	steel.roughness = 0.35
 	steel.metallic_specular = 1.0
 	var body := CSGCombiner3D.new()

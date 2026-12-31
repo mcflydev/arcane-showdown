@@ -26,7 +26,7 @@ func _init() -> void:
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sky)
-	for id: String in ["moon", "far", "town", "near", "table"]:
+	for id: String in ["sun", "far", "town", "near", "table"]:
 		layers[id] = _sprite(id)
 	for i in 2:
 		_sprite("candle").name = "Candle%d" % i
@@ -39,7 +39,7 @@ func _init() -> void:
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		light.material = add
 		lights.append(light)
-	embers.amount = 40
+	embers.amount = 70
 	embers.lifetime = 9.0
 	embers.preprocess = 9.0
 	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -49,7 +49,7 @@ func _init() -> void:
 	embers.initial_velocity_max = 38
 	embers.scale_amount_min = 1
 	embers.scale_amount_max = 2
-	embers.color = Color("f0743a", 0.75)
+	embers.color = Color("ffb04a", 0.85)
 	add_child(embers)
 
 
@@ -77,14 +77,15 @@ func _process(delta: float) -> void:
 	var h := size.y
 	var up := at_table * 190.0
 	var x := (w - LAYER_WIDTH) / 2.0
-	var moon := Vector2(w / 2 - 60 - drift.x * 6, 12 - at_table * 4 - drift.y * 3).round()
-	layers["moon"].position = moon
+	var sun := Vector2(w / 2 - 90 - drift.x * 6, -8 - at_table * 30 - drift.y * 3).round()
+	layers["sun"].position = sun
 	layers["far"].position = Vector2(x - drift.x * 14, h - 176 - up * 0.8).round()
 	layers["town"].position = Vector2(x - drift.x * 30, h - 220 - up).round()
 	layers["near"].position = Vector2(x - drift.x * 58, h - 128 - up * 1.1 - drift.y * 6).round()
 	layers["table"].position = Vector2(x - drift.x * 20, h - TABLE * at_table).round()
 	sky_mat.set_shader_parameter("area", size)
-	sky_mat.set_shader_parameter("moon", moon + Vector2(60, 60))
+	sky_mat.set_shader_parameter("sun", sun + Vector2(90, 90))
+	sky_mat.set_shader_parameter("horizon", h - 90.0 - up)
 	for i in 2:
 		var side := 16.0 if i == 0 else w - 42.0
 		var foot := Vector2(side - drift.x * 24, h - TABLE * at_table - 26).round()

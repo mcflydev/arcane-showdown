@@ -97,7 +97,8 @@ static func portrait(id: String, zoom := 1) -> Control:
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(image("portraits/" + id, zoom))
+	var pic := image("portraits/" + id + ("_big" if zoom == 2 else ""))
+	box.add_child(pic)
 	return box
 
 
