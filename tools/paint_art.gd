@@ -152,9 +152,6 @@ func _original(id: String) -> bool:
 			c.a = lerpf(1.0, ink, smoothstep(0.3, 0.7, outside.get_pixel(x, y).r))
 			img.set_pixel(x, y, c)
 	_save(img, "portraits/" + id, Vector2i(640, 640))
-	if id == "pistoleiro":
-		img.resize(256, 256, Image.INTERPOLATE_LANCZOS)
-		img.save_png(ART + "icon.png")
 	return true
 
 

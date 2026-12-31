@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="moon" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#c94f5b"/><stop offset="0.6" stop-color="#8c2f40"/><stop offset="1" stop-color="#451a2a"/>
+    </linearGradient>
+    <linearGradient id="bone" x1="0" y1="0" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#f3e6c8"/><stop offset="0.55" stop-color="#dcc79f"/><stop offset="1" stop-color="#a08a6c"/>
+    </linearGradient>
+    <linearGradient id="felt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3044"/><stop offset="0.5" stop-color="#1d1824"/><stop offset="1" stop-color="#0f0c13"/>
+    </linearGradient>
+  </defs>
+  <!-- aro -->
+  <g id="aro">
+    <path d="M128 1 L138 24 L118 24Z M128 255 L138 232 L118 232Z M1 128 L24 118 L24 138Z M255 128 L232 118 L232 138Z" fill="#a597b3" stroke="#0b090e" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="128" cy="128" r="113" fill="#0b090e"/>
+    <circle cx="128" cy="128" r="109" fill="none" stroke="#a597b3" stroke-width="6"/>
+  </g>
+  <!-- lua -->
+  <circle cx="128" cy="128" r="102" fill="url(#moon)"/>
+  <g fill="#5e2033" opacity="0.55">
+    <path d="M48 70 q14 -14 26 -4 q-2 16 -16 18 q-14 0 -10 -14Z"/>
+    <path d="M190 62 q18 0 18 18 q-10 10 -20 2 q-8 -12 2 -20Z"/>
+    <path d="M36 158 q12 -8 22 4 q0 16 -12 16 q-14 -6 -10 -20Z"/>
+    <path d="M200 160 q14 -6 18 6 q-6 18 -18 16 q-10 -10 0 -22Z"/>
+  </g>
+  <!-- gola -->
+  <path d="M46 191 L84 176 L128 226 L172 176 L210 191 C190 216 160 230 128 230 C96 230 66 216 46 191Z" fill="#0f0c13"/>
+  <path d="M84 176 L128 226 L172 176" fill="none" stroke="#6d5c7d" stroke-width="3" stroke-linejoin="round"/>
+  <!-- caveira -->
+  <path d="M68 134 C68 100 188 100 188 134 C188 158 184 170 173 180 L167 188 L163 214 C150 227 106 227 93 214 L89 188 L83 180 C72 170 68 158 68 134Z" fill="url(#bone)" stroke="#0b090e" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M184 134 C186 158 180 170 170 179 L164 187 L160 212 C154 217 146 220 138 221 C150 206 150 192 160 178 C168 166 172 150 170 132Z" fill="#6f5a4d" opacity="0.6"/>
+  <path d="M80 147 L118 158 C120 174 108 184 96 180 C83 176 77 162 80 147Z" fill="#0b090e"/>
+  <path d="M176 147 L138 158 C136 174 148 184 160 180 C173 176 179 162 176 147Z" fill="#0b090e"/>
+  <path d="M100 176 C91 172 90 164 95 156 C97 162 101 160 101 155 C109 162 111 172 100 176Z" fill="#a97cf0"/>
+  <path d="M156 176 C165 172 166 164 161 156 C159 162 155 160 155 155 C147 162 145 172 156 176Z" fill="#a97cf0"/>
+  <path d="M128 172 L118 190 L126 188 L128 191 L130 188 L138 190Z" fill="#0b090e"/>
+  <path d="M95 199 C112 206 144 206 161 199 M106 197 L107 218 M117 200 L118 221 M128 201 L128 222 M139 200 L138 221 M150 197 L149 218" fill="none" stroke="#0b090e" stroke-width="4" stroke-linecap="round"/>
+  <!-- chapeu -->
+  <path d="M72 122 C70 78 82 38 104 40 C116 41 120 50 128 50 C136 50 141 38 154 38 C174 38 186 78 184 122Z" fill="url(#felt)" stroke="#0b090e" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M83 84 C87 62 94 48 104 47" fill="none" stroke="#8b7aa0" stroke-width="4" stroke-linecap="round"/>
+  <path d="M72 98 C100 90 156 90 184 98 L185 120 C156 112 100 112 71 120Z" fill="#86283a"/>
+  <path d="M10 108 C40 128 76 108 128 108 C180 108 216 128 246 108 C240 142 196 146 128 138 C60 146 16 142 10 108Z" fill="url(#felt)" stroke="#0b090e" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M20 119 C48 132 80 115 128 115 C156 115 180 121 200 123" fill="none" stroke="#8b7aa0" stroke-width="4" stroke-linecap="round"/>
+  <path d="M128 84 L133 97 L146 102 L133 107 L128 120 L123 107 L110 102 L123 97Z" fill="#e0b765" stroke="#0b090e" stroke-width="3" stroke-linejoin="round"/>
+</svg>
