@@ -15,7 +15,7 @@ Feito em Godot 4.8, para Windows.
 
 Este projeto foi feito conversando com uma inteligência artificial, e prefiro deixar isso claro logo no começo.
 
-Não sou programador. Eu descrevi o jogo que queria, muitas vezes falando em voz alta, joguei, disse o que estava ruim e pedi de novo. Quem escreveu o código foi o **Claude**, da Anthropic, pelo Claude Code.
+Sou programador iniciante, de **JavaScript**. Não mexo com Godot nem com GDScript, a linguagem usada aqui. Eu descrevi o jogo que queria, muitas vezes falando em voz alta, disse o que estava ruim e pedi de novo. Quem escreveu o código foi o **Claude**, da Anthropic, pelo Claude Code.
 
 | Parte | Quem fez |
 |---|---|
@@ -28,7 +28,7 @@ Não sou programador. Eu descrevi o jogo que queria, muitas vezes falando em voz
 | Efeitos sonoros | Sintetizados por código escrito pelo Claude |
 | Músicas | Scott Buckley, músico de verdade, com licença livre |
 
-Então não leia este repositório como prova de que sei programar, nem o código como exemplo a seguir. É um experimento pessoal, para ver até onde uma ideia chega desse jeito.
+Então este repositório não mostra o que eu sei programar. O que eu estudo é JavaScript, e nada aqui foi escrito nele. É um experimento pessoal, para ver até onde uma ideia chega desse jeito.
 
 ## A história
 
