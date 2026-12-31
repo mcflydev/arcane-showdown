@@ -1,6 +1,6 @@
 extends SceneTree
 ## Mede o equilíbrio com a máquina jogando dos dois lados.
-## Rodar: godot --headless --path . --script res://tests/simulate.gd -- duelos   (ou: jornadas, pecados, pecados 0 3 7)
+## Rodar: godot --headless --path . --script res://tests/simulate.gd -- duelos   (ou: jornadas, pecados, pecados 0 3 7, montados elfo)
 
 const DUELS := 2000
 const RUNS := 1000
@@ -11,7 +11,9 @@ func _init() -> void:
 	rng.seed = 2026
 	var ids: Array = CharacterDB.HEROES.keys()
 	var args := OS.get_cmdline_user_args()
-	if args.has("pecados") and args.size() > 1:
+	if args.has("montados"):
+		_built(args[1])
+	elif args.has("pecados") and args.size() > 1:
 		for level in args.slice(1):
 			_runs(ids, int(level))
 	elif args.has("jornadas"):
@@ -22,6 +24,32 @@ func _init() -> void:
 	else:
 		_duels(ids)
 	quit()
+
+
+## Baralhos sorteados no limite do peso, com a coleção completa: algum quebra o jogo?
+func _built(hero: String) -> void:
+	var all: Array[String] = []
+	all.assign(CardDB.CARDS.keys())
+	var found: Array[Array] = []
+	while found.size() < 24:
+		var deck: Array[String] = []
+		for i in 80:
+			var id := all[rng.randi_range(0, all.size() - 1)]
+			if CardDB.refuse(deck, id) == "":
+				deck.append(id)
+		if CardDB.deck_problem(deck) != "" or CardDB.deck_weight(deck) < CardDB.MAX_WEIGHT:
+			continue
+		var wins := 0
+		for i in 300:
+			wins += int(play_run(hero, 0, deck).is_won())
+		found.append([wins / 3.0, deck])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var sum := 0.0
+	for f in found:
+		sum += f[0]
+	print("%s, 24 baralhos no peso máximo: pior %.1f%%, média %.1f%%, melhores:" % [hero, found[-1][0], sum / 24])
+	for f: Array in found.slice(0, 2):
+		print("  %.1f%% %s" % [f[0], ", ".join(f[1])])
 
 
 func _duels(ids: Array) -> void:
@@ -98,9 +126,9 @@ func _use_items(d: Duel) -> void:
 			d.use_item(0, id, {"index": 0})
 
 
-func play_run(hero: String, level := 0) -> RunState:
+func play_run(hero: String, level := 0, deck: Array[String] = []) -> RunState:
 	var run := RunState.new()
-	run.start(hero, rng.randi(), level)
+	run.start(hero, rng.randi(), level, deck)
 	while not run.is_won():
 		var lanes := run.options()
 		var lane := lanes[rng.randi_range(0, lanes.size() - 1)]

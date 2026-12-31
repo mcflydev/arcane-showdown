@@ -3,6 +3,7 @@ extends Control
 ## Mostra um duelo e recolhe a escolha do jogador. As regras ficam em Duel.
 
 signal finished(won: bool)
+signal changed                    # algo que o save precisa guardar
 
 const PLAYER := 0
 const RIVAL := 1
@@ -20,6 +21,9 @@ var seen_suit := -1        # visto no Espelho: naipe que ele vai jogar
 var enemy_skill := 0.0
 var sight_used := false
 var busy := false
+var time_limit := 0.0       # segundos por rodada; 0 = sem limite
+var resumed := {}           # rodada retomada de um save
+var fuse := Fuse.new()
 
 var cylinders: Array[SoulCylinder] = []
 var ashes: Array[AshPips] = []
@@ -47,6 +51,18 @@ func setup(d: Duel, hero: String, enemy: String, skill: float, seed_value: int) 
 	enemy_id = enemy
 	enemy_skill = skill
 	ai_rng.seed = seed_value
+
+
+## O duelo como está agora, com a carta que o rival já travou.
+func snapshot() -> Dictionary:
+	return {"duel": duel.to_dict(), "dice": ai_rng.state, "choice": enemy_choice.duplicate(),
+		"not_suit": not_suit, "seen_suit": seen_suit, "sight_used": sight_used, "left": fuse.left}
+
+
+func resume(saved: Dictionary) -> void:
+	duel = Duel.from_dict(saved["duel"])
+	ai_rng.state = saved["dice"]
+	resumed = saved
 
 
 func _ready() -> void:
@@ -118,6 +134,8 @@ func _build() -> void:
 	hand_box = HBoxContainer.new()
 	hand_box.add_theme_constant_override("separation", 12)
 	_dock(hand_box, Vector2(0.5, 1), Vector2(0, -20))
+	_dock(fuse, Vector2(0.5, 1), Vector2(18, -236))
+	fuse.burned.connect(_on_time_up)
 
 	pockets = VBoxContainer.new()
 	pockets.alignment = BoxContainer.ALIGNMENT_END
@@ -198,8 +216,19 @@ func _begin_round() -> void:
 	busy = false
 	stake_button.set_pressed_no_signal(false)
 	power_button.set_pressed_no_signal(false)
-	# O rival trava a carta antes do jogador e não vê nada do que ele fizer.
-	enemy_choice = DuelAI.choose(duel, RIVAL, enemy_skill, ai_rng)
+	var left := -1.0
+	if resumed.is_empty() or resumed["choice"].is_empty():
+		# O rival trava a carta antes do jogador e não vê nada do que ele fizer.
+		enemy_choice = DuelAI.choose(duel, RIVAL, enemy_skill, ai_rng)
+	else:
+		enemy_choice = resumed["choice"]
+		not_suit = resumed["not_suit"]
+		seen_suit = resumed["seen_suit"]
+		sight_used = resumed["sight_used"]
+		left = resumed["left"]
+	resumed = {}
+	# A primeira rodada dá mais tempo, para ler as cartas com calma.
+	fuse.light(time_limit * (1.5 if duel.round_n == 1 else 1.0), left)
 
 	_deal_hand()
 	_clear(rival_box)
@@ -226,6 +255,7 @@ func _begin_round() -> void:
 	_fill_pockets()
 	_update_hint()
 	cards[0].grab_focus(true)
+	changed.emit()
 
 
 ## As cartas chegam à mão uma a uma.
@@ -284,6 +314,7 @@ func _on_power() -> void:
 		not_suit = duel.use_sight(PLAYER, enemy_choice)
 		sight_used = not_suit >= 0
 		_refresh_status()
+		changed.emit()
 	_update_hint()
 
 
@@ -328,10 +359,20 @@ func _update_hint() -> void:
 	detail.text = "\n".join(lines)
 
 
+## O pavio acabou: sai a carta escolhida, ou uma qualquer da mão.
+func _on_time_up() -> void:
+	if busy:
+		return
+	if selected < 0:
+		_select(randi_range(0, cards.size() - 1))
+	_on_draw()
+
+
 func _on_draw() -> void:
 	if busy or selected < 0:
 		return
 	busy = true
+	fuse.snuff()
 	_update_hint()
 	for n in cards.size():
 		cards[n].disabled = true
@@ -342,6 +383,12 @@ func _on_draw() -> void:
 		"power": power_button.button_pressed and duel.fighters[PLAYER].power != "olho",
 	}
 	var result := duel.resolve(choice, enemy_choice)
+	# Grava já: fechar o jogo durante a animação não desfaz a rodada.
+	enemy_choice = {}
+	not_suit = -1
+	seen_suit = -1
+	sight_used = false
+	changed.emit()
 	_play_result(result)
 
 
@@ -469,21 +516,21 @@ func _take_souls(r: Dictionary) -> Array[int]:
 	for i in 2:
 		var cyl := cylinders[i]
 		var after := duel.fighters[i].souls
-		if r["winner"] < 0 or i == r["winner"] or r["damage"] == 0:
+		var before := cyl.souls
+		var lost := mini(r["lost"][i], before)
+		if lost == 0:
 			cyl.set_souls(after)
 			continue
-		var before := cyl.souls
-		var lost := mini(r["damage"], before)
 		var origin := cyl.global_position - global_position
 		for n in lost:
 			fx.wisp(origin + cyl.chamber_point(before - 1 - n), n * 0.14)
 		fx.popup("-%d" % lost, origin + cyl.size / 2, HIT_COLOR)
 		Sfx.play("soul")
-		cyl.set_souls(before - lost)
+		cyl.set_souls(0 if before == lost else after)
 		var flash := portraits[i]
 		flash.modulate = Color(2.0, 0.45, 0.5)
 		flash.create_tween().tween_property(flash, "modulate", Color.WHITE, 0.7)
-		if after > before - lost:
+		if before == lost and after > 0:
 			refill = [i, after]
 	vignette.visible = duel.fighters[PLAYER].souls <= 2
 	return refill
@@ -602,3 +649,4 @@ func _use_item(id: String) -> void:
 	_say("Escolha sua carta")
 	_update_hint()
 	cards[maxi(selected, 0)].grab_focus(true)
+	changed.emit()

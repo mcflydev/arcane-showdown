@@ -16,6 +16,9 @@ func _init() -> void:
 	_test_shop()
 	_test_codes()
 	_test_sins()
+	_test_new_cards()
+	_test_decks()
+	_test_save()
 	_test_profile()
 	print("REGRAS: ", "OK" if failures == 0 else "%d FALHA(S)" % failures)
 	quit(1 if failures > 0 else 0)
@@ -275,3 +278,127 @@ func _test_profile() -> void:
 	check(Profile.table.size() == Profile.TABLE_SIZE and Profile.best() == 500, "tabela guardada")
 	check(Profile.unlocked == 2 and Profile.wins == 2 and Profile.best_streak == 2 and Profile.streak == 0, "sequência")
 	DirAccess.remove_absolute(Profile.path)
+
+
+func _test_new_cards() -> void:
+	check(duel("gatling", "revolver").resolve(pick(), pick())["damage"] == 2, "metralhadora no calibre")
+	var d := duel("dinamite", "olhado")
+	d.resolve(pick(), pick())
+	check(d.fighters[1].ash == 5, "dinamite queima cinzas: %d" % d.fighters[1].ash)
+	d = duel("prego", "olhado", "", "ossos")
+	d.fighters[1].salt = true
+	check(d.resolve(pick(), pick(false, true))["damage"] == 2, "nada segura o prego")
+	d = duel("espora", "olhado")
+	d.fighters[0].fell = true
+	check(d.resolve(pick(), pick())["damage"] == 2 and d.resolve(pick(), pick())["damage"] == 1, "espora só depois de perder")
+	check(d.fighters[1].fell and not d.fighters[0].fell, "quem perdeu fica marcado")
+	d = duel("cascavel", "poncho")
+	check(d.resolve(pick(), pick())["lost"] == [0, 1], "veneno espera")
+	d.fighters[1].hand[0] = "olhado"
+	var r := d.resolve(pick(), pick())
+	check(r["winner"] == -1 and r["lost"] == [0, 1] and d.fighters[1].venom == 0, "veneno age uma vez")
+	d = duel("cascavel", "poncho")
+	d.fighters[1].souls = 2
+	d.resolve(pick(), pick())
+	d.fighters[1].hand[0] = "olhado"
+	d.resolve(pick(), pick())
+	check(d.fighters[1].souls == 1, "veneno não mata")
+	d = duel("revolver", "boneca")
+	check(d.resolve(pick(), pick())["lost"] == [1, 1] and d.fighters[0].souls == 5, "espinho fere quem venceu")
+	d.fighters[0].souls = 1
+	d.resolve(pick(), pick())
+	check(d.fighters[0].souls == 1, "espinho não mata")
+	d = duel("caldeirao", "poncho")
+	d.fighters[0].souls = 2
+	check(d.resolve(pick(), pick())["damage"] == 3, "caldeirão no desespero")
+	d = duel("ampulheta", "revolver")
+	d.round_n = 4
+	check(d.resolve(pick(), pick())["damage"] == 1 and d.resolve(pick(), pick())["damage"] == 2, "ampulheta depois da rodada 5")
+	for id: String in CardDB.CARDS:
+		check(CardDB.text(id) != "" or CardDB.STARTER.has(id), "carta sem texto " + id)
+		for i in 3:
+			check(ResourceLoader.exists("res://assets/art/cards/%s_%d.webp" % [id, i]), "carta sem arte " + id)
+	for s in 3:
+		check(CardDB.CARDS.keys().filter(func(id: String) -> bool: return CardDB.suit(id) == s).size() == 10, "dez cartas por naipe")
+
+
+func _test_decks() -> void:
+	for hero: String in CharacterDB.HEROES:
+		check(CardDB.deck_problem(CharacterDB.hero_deck(hero)) == "", "baralho padrão vale " + hero)
+	var deck: Array[String] = []
+	check(CardDB.deck_problem(deck) != "", "baralho vazio não vale")
+	for id: String in ["revolver", "revolver", "prata", "prata", "olhado", "olhado", "febre", "febre", "poncho"]:
+		check(CardDB.refuse(deck, id) == "", "cabe " + id)
+		deck.append(id)
+	check(CardDB.refuse(deck, "revolver") != "", "terceira cópia não entra")
+	check(CardDB.deck_problem(deck + (["sangue"] as Array[String])) != "", "falta Sudário")
+	deck.append("viuva")
+	check(CardDB.deck_problem(deck) == "" and CardDB.refuse(deck, "sangue") != "", "dez cartas prontas")
+	var heavy: Array[String] = ["ultima", "ultima", "contrato", "contrato", "cova", "cova", "revolver", "olhado", "poncho", "prata"]
+	check(CardDB.deck_problem(heavy) != "", "peso demais")
+	var run := RunState.new()
+	run.start("elfo", 1, 0, deck)
+	check(run.deck == deck, "jornada usa o baralho montado")
+	run = RunState.new()
+	run.start("elfo", 1, 0, heavy)
+	check(run.deck == CharacterDB.hero_deck("elfo"), "baralho inválido vira o padrão")
+	Profile.path = "user://teste_baralhos.cfg"
+	DirAccess.remove_absolute(Profile.path)
+	Profile.load_file()
+	check(Profile.owns("gatling") and not Profile.owns("ultima"), "coleção inicial")
+	check(Profile.learn("ultima+") and not Profile.learn("ultima"), "carta entra uma vez na coleção")
+	Profile.keep_deck("elfo", deck)
+	Profile.load_file()
+	check(Profile.owns("ultima") and Profile.deck_of("elfo") == deck, "coleção e baralho guardados")
+	check(Profile.deck_of("bruxo") == CharacterDB.hero_deck("bruxo"), "sem baralho montado, o padrão")
+	DirAccess.remove_absolute(Profile.path)
+
+
+## Guardar e retomar em qualquer rodada dá exatamente a mesma jornada.
+func _test_save() -> void:
+	SaveGame.path = "user://teste_regras.save"
+	SaveGame.erase()
+	check(SaveGame.read() == null, "sem save")
+	for s in 12:
+		var ends: Array[String] = []
+		for saving: bool in [false, true]:
+			var run := RunState.new()
+			run.start(CharacterDB.HEROES.keys()[s % 4], s * 31, s % 8)
+			var luck := RandomNumberGenerator.new()
+			luck.seed = s
+			while not run.is_won():
+				var lanes := run.options()
+				var node := run.enter(lanes[luck.randi_range(0, lanes.size() - 1)])
+				if node["kind"] == "mercador":
+					run.open_shop()
+					run.buy(run.stock[luck.randi_range(0, 7)])
+				elif node.has("enemy"):
+					var d := run.make_duel()
+					while not d.is_over():
+						if saving:
+							run.fight = {"duel": d.to_dict()}
+							SaveGame.write(run)
+							run = SaveGame.read()
+							d = Duel.from_dict(run.fight["duel"])
+						d.resolve(DuelAI.choose(d, 0, 0.8, luck), DuelAI.choose(d, 1, 0.5, luck))
+					if d.fighters[0].souls <= 0:
+						break
+					run.settle(d)
+					run.deck.append(run.reward_cards(1)[0])
+				if saving:
+					SaveGame.write(run)
+					run = SaveGame.read()
+				run.advance()
+			ends.append("%s %s %s" % [run.stage, run.score, SaveGame.pack(run)["deck"]])
+		check(ends[0] == ends[1], "save não muda a jornada %d: %s" % [s, ends])
+	var run := RunState.new()
+	run.start("elfo", 3)
+	run.deck[0] = "carta_que_nao_existe"
+	SaveGame.write(run)
+	check(SaveGame.read() == null, "save de outra versão é ignorado")
+	for junk: String in ["", "lixo", "lixo lixo lixo lixo"]:
+		var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+		f.store_string(junk)
+		f.close()
+		check(SaveGame.read() == null, "save estragado é ignorado")
+	SaveGame.erase()

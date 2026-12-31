@@ -1,5 +1,5 @@
 class_name Profile
-## O que sobrevive à morte: recordes, pecados liberados, sequência e o Ritual do Dia.
+## O que sobrevive à morte: coleção de cartas, baralhos, recordes, pecados liberados, sequência e o Ritual do Dia.
 
 const TABLE_SIZE := 8
 
@@ -12,6 +12,8 @@ static var wins := 0
 static var runs := 0
 static var daily_date := ""
 static var daily_score := -1                  # -1: tentativa usada e ainda sem resultado
+static var known: Array[String] = []          # cartas especiais liberadas para montar baralhos
+static var decks := {}                        # personagem -> baralho montado
 
 
 static func load_file() -> void:
@@ -29,6 +31,23 @@ static func load_file() -> void:
 	runs = int(f.get_value("perfil", "jornadas", 0))
 	daily_date = str(f.get_value("dia", "data", ""))
 	daily_score = int(f.get_value("dia", "pontos", -1))
+	known.clear()
+	for id: Variant in f.get_value("colecao", "cartas", []):
+		if CardDB.reward_pool().has(id) and not known.has(id):
+			known.append(id)
+	for id in CardDB.GIFTS:
+		if not known.has(id):
+			known.append(id)
+	decks.clear()
+	var saved: Variant = f.get_value("colecao", "baralhos", {})
+	for hero: String in CharacterDB.HEROES:
+		if saved is Dictionary and saved.get(hero) is Array:
+			var deck: Array[String] = []
+			for id: Variant in saved[hero]:
+				if id is String and owns(id):
+					deck.append(id)
+			if CardDB.deck_problem(deck) == "":
+				decks[hero] = deck
 
 
 ## Grava ao lado e troca no fim: se a luz cair no meio, o arquivo antigo continua inteiro.
@@ -42,8 +61,35 @@ static func save_file() -> void:
 	f.set_value("perfil", "jornadas", runs)
 	f.set_value("dia", "data", daily_date)
 	f.set_value("dia", "pontos", daily_score)
+	f.set_value("colecao", "cartas", known)
+	f.set_value("colecao", "baralhos", decks)
 	if f.save(path + ".novo") == OK:
 		DirAccess.rename_absolute(path + ".novo", path)
+
+
+static func owns(id: String) -> bool:
+	return CardDB.STARTER.has(id) or known.has(id)
+
+
+## Carta ganha ou comprada numa jornada entra na coleção para sempre. Devolve se era nova.
+static func learn(id: String) -> bool:
+	id = CardDB.base(id)
+	if owns(id):
+		return false
+	known.append(id)
+	save_file()
+	return true
+
+
+static func deck_of(hero: String) -> Array[String]:
+	var deck: Array[String] = []
+	deck.assign(decks.get(hero, CharacterDB.hero_deck(hero)))
+	return deck
+
+
+static func keep_deck(hero: String, deck: Array[String]) -> void:
+	decks[hero] = deck.duplicate()
+	save_file()
 
 
 static func today() -> String:

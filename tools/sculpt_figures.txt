@@ -669,6 +669,279 @@ vec2 map(vec3 p) {
 	U(d, tap(q, vec3(0.0, -0.2, 0.0), vec3(0.05, -1.3, -0.1), 0.17, 0.25), ELF);
 	U(d, cyl(p - vec3(1.45, 0.0, 0.3), 0.08, 1.7), WOOD);
 	U(d, box(p - vec3(1.45, 1.7, 0.3), vec3(0.28, 0.07, 0.07), 0.04), WOOD);
+#elif WHO == 71
+	// Metralhadora de seis canos.
+	q = p - vec3(0.1, -0.1, 0.0);
+	q.xz = rot(q.xz, 0.4);
+	q.xy = rot(q.xy, 0.75);
+	for (int i = 0; i < 6; i++) {
+		float a = float(i) * 1.0472;
+		vec3 b1 = q - vec3(cos(a) * 0.36, 1.0, sin(a) * 0.36);
+		U(d, max(cyl(b1, 0.15, 1.3), -cyl(b1 - vec3(0.0, 1.3, 0.0), 0.09, 0.3)), STEEL);
+	}
+	U(d, cyl(q - vec3(0.0, 1.95, 0.0), 0.58, 0.09) - 0.03, GOLD);
+	U(d, cyl(q - vec3(0.0, 0.7, 0.0), 0.58, 0.09) - 0.03, GOLD);
+	U(d, cyl(q - vec3(0.0, -0.75, 0.0), 0.62, 0.62) - 0.05, STEEL);
+	U(d, cyl(q - vec3(0.0, -1.5, 0.0), 0.5, 0.12) - 0.05, GOLD);
+	U(d, tap(q, vec3(0.6, -1.0, 0.0), vec3(1.15, -1.0, 0.0), 0.1, 0.1), STEEL);
+	U(d, tap(q, vec3(1.15, -1.0, 0.0), vec3(1.25, -1.65, 0.0), 0.1, 0.1), STEEL);
+	U(d, tap(q, vec3(1.25, -1.65, 0.0), vec3(1.25, -1.65, 0.5), 0.17, 0.17), WOOD);
+	skull(e, (q - vec3(0.0, -0.65, 0.65)) * 1.6, FIRE_GOLD);
+	join(d, e, 1.6);
+#elif WHO == 72
+	// Feixe de dinamite com o pavio aceso.
+	q = p - vec3(0.0, -0.45, 0.0);
+	q.xz = rot(q.xz, 0.25);
+	q.xy = rot(q.xy, -0.2);
+	for (int i = 0; i < 5; i++) {
+		vec3 at = vec3(-0.92 + 0.46 * float(i), 0.12 * mod(float(i), 2.0), 0.35 * mod(float(i), 2.0));
+		if (i > 2) { at.y -= 0.1; }
+		U(d, cyl(q - at, 0.25, 1.3) - 0.03, RED);
+		U(d, cyl(q - at - vec3(0.0, 1.33, 0.0), 0.12, 0.05), BONE);
+	}
+	U(d, box(q - vec3(0.0, 0.65, 0.12), vec3(1.25, 0.11, 0.55), 0.1), LEATHER);
+	U(d, box(q - vec3(0.0, -0.75, 0.12), vec3(1.25, 0.11, 0.55), 0.1), LEATHER);
+	skull(e, (q - vec3(0.0, -0.02, 0.62)) * 1.75, FIRE_RED);
+	join(d, e, 1.75);
+	vec3 last = vec3(0.0, 1.3, 0.1);
+	for (int i = 1; i <= 7; i++) {
+		float t = float(i) / 7.0;
+		vec3 at = vec3(0.75 * sin(t * 4.2), 1.3 + 0.95 * t, 0.1 + 0.3 * t);
+		U(d, tap(q, last, at, 0.07, 0.07), WOOD);
+		last = at;
+	}
+	U(d, sph(q - last, 0.2) + 0.07 * sin(q.x * 18.0) * sin(q.y * 18.0), FIRE_GOLD);
+	for (int i = 0; i < 6; i++) {
+		float a = float(i) * 1.0472 + 0.3;
+		U(d, tap(q, last, last + vec3(cos(a), sin(a), 0.2) * 0.55, 0.07, 0.01), FIRE_GOLD);
+	}
+#elif WHO == 73
+	// Prego cravado na testa.
+	q = p - vec3(-0.25, -0.35, 0.0);
+	q.xz = rot(q.xz, -0.25);
+	skull(e, q * 0.92, FIRE_RED);
+	join(d, e, 0.92);
+	for (int i = 0; i < 3; i++) {
+		vec3 top = i == 0 ? vec3(1.45, 2.1, 1.5) : (i == 1 ? vec3(-1.75, 1.75, 0.6) : vec3(1.95, -0.9, 0.7));
+		vec3 tip = i == 0 ? vec3(0.12, 0.62, 0.7) : (i == 1 ? vec3(-0.75, 0.55, 0.1) : vec3(0.6, -0.55, 0.2));
+		U(d, tap(p, top, tip, 0.17, 0.08), STEEL);
+		vec3 way = normalize(top - tip);
+		U(d, tap(p, top, top + way * 0.1, 0.36, 0.3), STEEL);
+	}
+	U(d, tap(p, vec3(0.1, 0.62, 0.85), vec3(0.08, 0.1, 1.0), 0.11, 0.06), FIRE_RED);
+	U(d, tap(p, vec3(0.2, 0.6, 0.85), vec3(0.3, 0.32, 0.95), 0.08, 0.04), FIRE_RED);
+#elif WHO == 74
+	// Espora: arco, haste e roseta afiada.
+	q = p - vec3(-0.45, 0.15, 0.0);
+	q.xz = rot(q.xz, 0.3);
+	q.xy = rot(q.xy, 0.35);
+	v = length(vec2(length(q.xy) - 1.15, q.z)) - 0.19;
+	v = max(v, -q.x - 0.35);
+	U(d, v, GOLD);
+	U(d, sph(vec3(q.x + 0.38, abs(q.y) - 1.1, q.z), 0.27), GOLD);
+	U(d, tap(q, vec3(1.1, 0.0, 0.0), vec3(1.75, -0.15, 0.0), 0.2, 0.15), GOLD);
+	h = q - vec3(1.95, -0.2, 0.0);
+	float a = atan(h.y, h.x);
+	float k = mod(a + 0.3927, 0.7854) - 0.3927;
+	vec3 r = vec3(length(h.xy) * cos(k), length(h.xy) * sin(k), h.z);
+	U(d, tap(r, vec3(0.2, 0.0, 0.25), vec3(1.2, 0.0, 0.25), 0.21, 0.01), STEEL);
+	U(d, cyl((h - vec3(0.0, 0.0, 0.28)).xzy, 0.4, 0.16), GOLD);
+	U(d, sph(h - vec3(0.0, 0.0, 0.45), 0.16), FIRE_RED);
+	U(d, tap(q, vec3(-0.4, -1.15, 0.0), vec3(-1.0, -1.95, 0.2), 0.2, 0.17), LEATHER);
+	U(d, tap(q, vec3(-0.4, 1.15, 0.0), vec3(-1.2, 1.5, 0.2), 0.2, 0.17), LEATHER);
+#elif WHO == 75
+	// Cascavel enrolada, pronta para o bote.
+	for (int i = 0; i < 3; i++) {
+		q = p - vec3(0.0, -1.75 + float(i) * 0.5, 0.0);
+		q.xy = rot(q.xy, 0.08 * (1.0 - float(i)));
+		v = tor(q, 1.3 - 0.27 * float(i), 0.33) ;
+		U(d, v, sin(atan(q.x, q.z) * 9.0 + float(i)) > 0.45 ? HOLE : GREEN);
+	}
+	vec3 last = vec3(-0.5, -0.7, 0.3);
+	for (int i = 1; i <= 9; i++) {
+		float t = float(i) / 9.0;
+		vec3 at = vec3(-0.5 - 0.7 * sin(t * 3.1) + 0.75 * t, -0.7 + 1.9 * t, 0.3 + 0.5 * t);
+		U(d, tap(p, last, at, 0.31, 0.3), mod(float(i), 2.0) < 0.5 ? GREEN : GOLD);
+		last = at;
+	}
+	h = p - vec3(0.45, 1.35, 0.95);
+	h.xz = rot(h.xz, 0.45);
+	U(d, ell(h - vec3(0.0, 0.18, 0.0), vec3(0.62, 0.32, 0.75)), GREEN);
+	vec3 jaw = h - vec3(0.0, -0.35, 0.0);
+	jaw.yz = rot(jaw.yz, -0.5);
+	U(d, ell(jaw, vec3(0.48, 0.17, 0.62)), GREEN);
+	U(d, ell(h - vec3(0.0, -0.08, -0.05), vec3(0.42, 0.3, 0.5)), HOLE);
+	U(d, tap(mx(h), vec3(0.27, 0.05, 0.55), vec3(0.24, -0.55, 0.68), 0.1, 0.01), BONE);
+	U(d, sph(mx(h) - vec3(0.42, 0.32, 0.42), 0.14), FIRE_RED);
+	U(d, tap(h, vec3(0.0, -0.3, 0.5), vec3(0.1, -0.5, 1.3), 0.06, 0.04), FIRE_RED);
+	U(d, sph(p - vec3(1.0, 0.15, 1.6), 0.11), FIRE_GREEN);
+	for (int i = 0; i < 6; i++) {
+		U(d, sph(p - vec3(1.45 + 0.07 * float(i), -1.2 + 0.3 * float(i), 0.5), 0.25 - 0.025 * float(i)), BONE);
+	}
+	U(d, tap(p, vec3(1.1, -1.7, 0.5), vec3(1.45, -1.25, 0.5), 0.27, 0.2), GREEN);
+#elif WHO == 76
+	// Boneca de pano espetada.
+	q = p;
+	q.xy = rot(q.xy, 0.1);
+	U(d, ell(q - vec3(0.0, 1.05, 0.0), vec3(0.85, 0.8, 0.65)), CLOTH);
+	U(d, ell(q - vec3(0.0, -0.55, 0.0), vec3(0.72, 1.0, 0.5)), CLOTH);
+	U(d, tap(mx(q), vec3(0.5, 0.05, 0.0), vec3(1.55, 0.45, 0.2), 0.27, 0.3), CLOTH);
+	U(d, tap(mx(q), vec3(0.35, -1.3, 0.0), vec3(0.65, -2.2, 0.2), 0.3, 0.32), CLOTH);
+	U(d, tor((q - vec3(0.0, 0.32, 0.0)), 0.42, 0.12), RED);
+	U(d, cyl((q - vec3(-0.32, 1.12, 0.62)).xzy, 0.22, 0.05) - 0.02, HOLE);
+	U(d, tap(q, vec3(0.16, 1.28, 0.66), vec3(0.5, 0.96, 0.6), 0.06, 0.06), HOLE);
+	U(d, tap(q, vec3(0.5, 1.28, 0.58), vec3(0.16, 0.96, 0.68), 0.06, 0.06), HOLE);
+	U(d, tap(mx(q), vec3(0.0, 0.7, 0.66), vec3(0.36, 0.76, 0.6), 0.035, 0.035), HOLE);
+	for (int i = 0; i < 4; i++) {
+		float x = -0.27 + 0.18 * float(i);
+		U(d, tap(q, vec3(x, 0.6, 0.66), vec3(x, 0.84, 0.66), 0.03, 0.03), HOLE);
+	}
+	h = q - vec3(-0.2, -0.3, 0.48);
+	U(d, min(sph(mx(h) - vec3(0.13, 0.08, 0.0), 0.2), tap(mx(h), vec3(0.16, 0.0, 0.0), vec3(0.0, -0.3, 0.0), 0.14, 0.03)), RED);
+	for (int i = 0; i < 5; i++) {
+		vec3 a1 = i == 0 ? vec3(-0.15, -0.3, 0.5) : (i == 1 ? vec3(0.35, -0.8, 0.4) : (i == 2 ? vec3(0.5, 1.5, 0.3) : (i == 3 ? vec3(-1.2, 0.35, 0.3) : vec3(0.3, 0.0, 0.4))));
+		vec3 b1 = i == 0 ? vec3(-1.25, -1.0, 1.5) : (i == 1 ? vec3(1.5, -1.45, 1.2) : (i == 2 ? vec3(1.3, 2.2, 0.8) : (i == 3 ? vec3(-1.6, 1.5, 0.8) : vec3(1.5, 0.95, 1.3))));
+		U(d, tap(p, a1, b1, 0.045, 0.055), STEEL);
+		U(d, sph(p - b1, 0.19), FIRE_RED);
+	}
+#elif WHO == 77
+	// Corvo de asas abertas com uma carta no bico.
+	q = p - vec3(0.0, 0.1, 0.0);
+	U(d, ell(q - vec3(0.0, -0.35, 0.0), vec3(0.58, 1.0, 0.55)), RED);
+	h = q - vec3(0.1, 0.95, 0.3);
+	h.xz = rot(h.xz, 0.6);
+	U(d, sph(h, 0.48), RED);
+	U(d, tap(h, vec3(0.0, -0.02, 0.35), vec3(0.0, -0.18, 1.15), 0.23, 0.03), STEEL);
+	U(d, sph(mx(h) - vec3(0.3, 0.1, 0.32), 0.13), FIRE_RED);
+	for (int i = 0; i < 7; i++) {
+		float t = float(i) / 6.0;
+		vec3 a1 = vec3(0.4 + 0.75 * t, 0.35 + 0.7 * t, -0.1);
+		vec3 b1 = vec3(0.75 + 1.35 * t, -1.35 + 2.6 * t * t, -0.35);
+		U(d, tap(mx(q), a1, b1, 0.2, 0.07), mod(float(i), 2.0) < 0.5 ? RED : HOLE);
+	}
+	U(d, tap(mx(q), vec3(0.3, 0.3, 0.0), vec3(1.2, 1.15, -0.1), 0.27, 0.18), RED);
+	for (int i = 0; i < 4; i++) {
+		U(d, tap(q, vec3(0.0, -1.0, -0.1), vec3(-0.45 + 0.3 * float(i), -2.15, -0.3), 0.2, 0.09), RED);
+	}
+	U(d, tap(mx(q), vec3(0.22, -1.1, 0.3), vec3(0.26, -1.5, 0.7), 0.07, 0.07), GOLD);
+	h = p - vec3(0.0, -1.55, 0.85);
+	h.xy = rot(h.xy, 0.15);
+	U(d, box(h, vec3(0.78, 0.48, 0.05), 0.03), BONE);
+	U(d, min(tap(mx(h), vec3(0.0, -0.05, 0.07), vec3(0.72, 0.42, 0.07), 0.03, 0.03), 10.0), HOLE);
+	U(d, cyl((h - vec3(0.0, -0.05, 0.08)).xzy, 0.2, 0.06), FIRE_RED);
+#elif WHO == 78
+	// Caldeirão fervendo.
+	q = p - vec3(0.0, -0.75, 0.0);
+	v = ell(q, vec3(1.45, 1.15, 1.2));
+	v = max(v, q.y - 0.6);
+	U(d, v, STEEL);
+	U(d, tor(q - vec3(0.0, 0.62, 0.0), 1.22, 0.17), STEEL);
+	U(d, cyl(q - vec3(0.0, 0.6, 0.0), 1.12, 0.1), FIRE_GREEN);
+	U(d, tap(mx(q), vec3(0.75, -0.8, 0.5), vec3(1.0, -1.45, 0.65), 0.2, 0.1), STEEL);
+	U(d, tor(vec3(abs(q.x) - 1.5, q.y - 0.15, q.z).xzy, 0.27, 0.08), GOLD);
+	h = q - vec3(-0.15, 1.15, 0.35);
+	h.xy = rot(h.xy, 0.25);
+	skull(e, h * 1.5, FIRE_GREEN);
+	join(d, e, 1.5);
+	U(d, tap(q, vec3(0.7, 0.6, 0.3), vec3(1.25, 1.75, 0.2), 0.11, 0.1), BONE);
+	U(d, sph(vec3(abs(q.x - 1.27) - 0.11, q.y - 1.83, q.z - 0.2), 0.16), BONE);
+	for (int i = 0; i < 6; i++) {
+		U(d, sph(p - vec3(-1.0 + 0.42 * float(i), 0.05 + 0.12 * sin(float(i) * 2.1), 0.75 - 0.1 * abs(float(i) - 2.5)), 0.16 + 0.06 * sin(float(i) * 3.0)), FIRE_GREEN);
+		U(d, flame(p, vec3(-1.5 + 0.6 * float(i), -2.6, 0.75), 0.9 + 0.35 * sin(float(i) * 2.6), 0.32), FIRE_RED);
+	}
+	U(d, sph(p - vec3(-1.2, 1.2, 0.3), 0.18), FIRE_GREEN);
+	U(d, sph(p - vec3(0.45, 2.0, 0.3), 0.13), FIRE_GREEN);
+	skull(e, (q - vec3(0.0, -0.15, 1.12)) * 2.4, 0.0);
+	U(d, e.x / 2.4, e.y == BONE ? GOLD : e.y);
+#elif WHO == 79
+	// Coroa de espinhos.
+	q = p - vec3(0.0, -0.35, 0.0);
+	q.xz = rot(q.xz, 0.2);
+	skull(e, q * 0.95, FIRE_PURPLE);
+	join(d, e, 0.95);
+	h = q - vec3(0.0, 0.82, -0.05);
+	h.yz = rot(h.yz, 0.22);
+	float a = atan(h.x, h.z);
+	for (int i = 0; i < 3; i++) {
+		float ph = float(i) * 2.0944;
+		vec2 c2 = vec2(length(h.xz) - 1.1 - 0.13 * cos(a * 5.0 + ph), h.y - 0.17 * sin(a * 5.0 + ph));
+		U(d, (length(c2) - 0.1) * 0.7, WOOD);
+	}
+	for (int i = 0; i < 14; i++) {
+		float b1 = float(i) * 0.4488;
+		float up = mod(float(i), 2.0) < 0.5 ? 0.75 : -0.3;
+		vec3 from = vec3(sin(b1) * 1.12, 0.05, cos(b1) * 1.12);
+		U(d, tap(h, from, from * 1.38 + vec3(0.0, up, 0.0), 0.1, 0.01), WOOD);
+	}
+	for (int i = 0; i < 4; i++) {
+		float x = -0.6 + 0.4 * float(i);
+		U(d, tap(q, vec3(x, 0.6, 0.92 - 0.35 * x * x), vec3(x * 1.05, 0.28 - 0.12 * sin(float(i) * 2.5), 0.98 - 0.4 * x * x), 0.07, 0.05), FIRE_PURPLE);
+	}
+#elif WHO == 80
+	// Ampulheta com um crânio no pó.
+	q = p;
+	q.xz = rot(q.xz, 0.3);
+	q.xy = rot(q.xy, 0.1);
+	U(d, cyl(q - vec3(0.0, 1.85, 0.0), 1.15, 0.13) - 0.05, WOOD);
+	U(d, cyl(q - vec3(0.0, -1.85, 0.0), 1.15, 0.13) - 0.05, WOOD);
+	for (int i = 0; i < 4; i++) {
+		float a = float(i) * 1.5708 + 0.6;
+		vec3 c3 = q - vec3(cos(a) * 1.02, 0.0, sin(a) * 1.02);
+		U(d, cyl(c3, 0.09 + 0.03 * sin(q.y * 9.0), 1.8), GOLD);
+	}
+	float y = abs(q.y);
+	float rr = 0.14 + 0.72 * smoothstep(0.05, 1.0, y) * (1.0 - 0.25 * smoothstep(1.2, 1.8, y));
+	v = max(length(q.xz) - rr, y - 1.75) * 0.6;
+	U(d, v, (q.y < -0.85 + 0.35 * (0.8 - length(q.xz)) || (q.y > 0.0 && q.y < 0.85)) ? FIRE_PURPLE : CLOTH);
+	skull(e, (q - vec3(0.0, -1.15, 0.62)) * 2.0, FIRE_PURPLE);
+	join(d, e, 2.0);
+	U(d, tor(q, 0.2, 0.09), GOLD);
+	skull(e, (q - vec3(0.0, 1.9, 1.05)) * 3.2, 0.0);
+	U(d, e.x / 3.2, e.y == BONE ? GOLD : e.y);
+#elif WHO == 81
+	// Mariposa com uma caveira nas costas.
+	q = p - vec3(0.0, 0.1, 0.0);
+	q.xy = rot(q.xy, 0.08);
+	vec3 w = mx(q);
+	w.xz = rot(w.xz, -0.22);
+	h = w - vec3(1.15, 0.7, 0.0);
+	h.xy = rot(h.xy, -0.6);
+	v = max(ell(h, vec3(1.25, 0.72, 0.5)), abs(h.z) - 0.07 + 0.015 * sin(length(w.xy) * 22.0));
+	U(d, v * 0.7, length(h.xy * vec2(0.8, 1.25)) > 0.78 ? HOLE : PURPLE);
+	U(d, cyl((h - vec3(0.25, 0.0, 0.1)).xzy, 0.32, 0.05), HOLE);
+	U(d, cyl((h - vec3(0.25, 0.0, 0.16)).xzy, 0.19, 0.05), FIRE_PURPLE);
+	h = w - vec3(0.85, -0.75, -0.05);
+	h.xy = rot(h.xy, 0.7);
+	v = max(ell(h, vec3(0.95, 0.62, 0.5)), abs(h.z) - 0.06 + 0.015 * sin(length(w.xy) * 22.0));
+	U(d, v * 0.7, length(h.xy * vec2(0.85, 1.3)) > 0.62 ? HOLE : PURPLE);
+	U(d, cyl((h - vec3(0.2, 0.0, 0.1)).xzy, 0.17, 0.05), FIRE_PURPLE);
+	for (int i = 0; i < 7; i++) {
+		float t = float(i) / 6.0;
+		U(d, sph(q - vec3(0.0, 0.1 - 1.75 * t, 0.12), 0.36 - 0.2 * t), mod(float(i), 2.0) < 0.5 ? CLOTH : LEATHER);
+	}
+	skull(e, (q - vec3(0.0, 0.62, 0.3)) * 1.75, FIRE_PURPLE);
+	join(d, e, 1.75);
+	U(d, tap(mx(q), vec3(0.12, 1.1, 0.2), vec3(0.45, 1.75, 0.3), 0.06, 0.05), LEATHER);
+	U(d, tap(mx(q), vec3(0.45, 1.75, 0.3), vec3(0.95, 2.05, 0.35), 0.07, 0.02), LEATHER);
+#elif WHO == 82
+	// Grilhão e bola de ferro.
+	p.x = -p.x;
+	q = p - vec3(-0.45, -1.0, 0.1);
+	U(d, sph(q, 1.12), STEEL);
+	U(d, tor(q.xzy * vec3(1.0, 1.0, 1.0) - vec3(0.0, -0.2, 0.0), 1.1, 0.09), GOLD);
+	skull(e, (q - vec3(0.05, 0.0, 0.85)) * 1.45, FIRE_PURPLE);
+	join(d, e, 1.45);
+	U(d, tor((q - vec3(0.25, 1.2, 0.0)).xzy, 0.25, 0.09), STEEL);
+	U(d, chain(p, vec3(-0.15, 0.4, 0.1), vec3(-1.35, 1.5, 0.3), 0.21), STEEL);
+	U(d, chain(p, vec3(-1.35, 1.6, 0.3), vec3(0.35, 1.75, 0.4), 0.21), STEEL);
+	h = p - vec3(1.15, 1.15, 0.4);
+	h.xy = rot(h.xy, 0.4);
+	h.yz = rot(h.yz, 0.6);
+	v = max(abs(length(h.xz) - 0.72) - 0.1, abs(h.y) - 0.3);
+	U(d, v * 0.8, STEEL);
+	U(d, tor(vec3(h.x, abs(h.y) - 0.3, h.z), 0.72, 0.1), GOLD);
+	U(d, box(h - vec3(0.0, 0.0, 0.82), vec3(0.2, 0.36, 0.13), 0.05), GOLD);
+	U(d, sph(h - vec3(0.0, 0.0, 0.97), 0.08), FIRE_PURPLE);
 #endif
 
 	// --- Ícones ---

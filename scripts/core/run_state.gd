@@ -50,13 +50,15 @@ var stage := 0
 var beaten: Array[String] = []
 var stock: Array[Dictionary] = []
 var restocks := 0
+var paid := {}                         # prêmio do duelo que ainda não foi recolhido
+var fight := {}                        # duelo em andamento, como estava na última jogada
 
 
-func start(hero_id: String, chosen_seed: int, sin_level := 0) -> void:
+func start(hero_id: String, chosen_seed: int, sin_level := 0, own_deck: Array[String] = []) -> void:
 	hero = hero_id
 	seed_value = posmod(chosen_seed, SEEDS)
 	sins = clampi(sin_level, 0, CharacterDB.SINS.size())
-	deck = CharacterDB.hero_deck(hero_id)
+	deck = own_deck.duplicate() if CardDB.deck_problem(own_deck) == "" else CharacterDB.hero_deck(hero_id)
 	if sins >= 6:
 		souls -= 1
 	_draw_map()
@@ -192,6 +194,8 @@ func is_won() -> bool:
 
 func advance() -> void:
 	stage += 1
+	paid = {}
+	fight = {}
 
 
 # --- Duelos ---
@@ -277,8 +281,10 @@ func settle(d: Duel) -> Dictionary:
 	beaten.append(enemy)
 	if kind != "chefe":
 		heal(HEAL_AFTER_DUEL + (1 if relics.has("frasco") else 0) - int(sins >= 1))
-	return {"lines": lines, "points": points, "coins": gained,
+	fight = {}
+	paid = {"lines": lines, "points": points, "coins": gained,
 		"relic": gain_relic() if kind == "elite" else ""}
+	return paid
 
 
 func reward_cards(n := 3) -> Array[String]:

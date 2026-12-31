@@ -9,6 +9,7 @@ var shots := {}
 var main: Control
 var rng := RandomNumberGenerator.new()
 var used := 0
+var resumes := 0
 var quiet := false
 
 
@@ -24,6 +25,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Profile.path = "user://teste_jogo_%s%s.cfg" % [hero, quiet]
+	SaveGame.path = "user://teste_jogo_%s%s.save" % [hero, quiet]
+	SaveGame.erase()
 	DirAccess.remove_absolute(Profile.path)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -37,6 +40,8 @@ func _run() -> void:
 	await _shot("personagens")
 	main.show_challenges()
 	await _shot("desafios")
+	main.show_builder(hero)
+	await _shot("baralho_montar")
 	main.show_sins(hero)
 	await _shot("pecados")
 	Engine.time_scale = 20.0
@@ -49,6 +54,19 @@ func _run() -> void:
 		while steps < 600:
 			steps += 1
 			await process_frame
+			# De vez em quando fecha o jogo e volta pelo save.
+			if rng.randf() < 0.04 and main.run_open and not (main.screen is TrailMap and main.screen.busy):
+				var before := [main.run.stage, main.run.score, main.run.souls, main.run.coins, main.run.deck.size()]
+				main.show_menu()
+				await _shot("menu_continuar")
+				main.resume_run()
+				resumes += 1
+				if not main.run_open:
+					break
+				var after := [main.run.stage, main.run.score, main.run.souls, main.run.coins, main.run.deck.size()]
+				if before != after and main.run.paid.is_empty():
+					push_error("Assertion: save mudou a jornada %s %s" % [before, after])
+				continue
 			if main.screen is DuelScreen:
 				var d: DuelScreen = main.screen
 				if d.busy:
@@ -84,7 +102,7 @@ func _run() -> void:
 	await _shot("recordes")
 	main.show_menu()
 	DirAccess.remove_absolute(Profile.path)
-	print("%s: 6 jornadas, %d duelos, %d vitórias, %d itens usados. Telas: %s" % [hero, duels, wins, used, ", ".join(shots.keys())])
+	print("%s: 6 jornadas, %d duelos, %d vitórias, %d itens usados, %d retomadas. Telas: %s" % [hero, duels, wins, used, resumes, ", ".join(shots.keys())])
 	main.queue_free()
 	await _wait(0.5)
 	quit()

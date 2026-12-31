@@ -27,8 +27,11 @@ const PORTRAITS := {
 const SUIT_INKS: Array[Color] = [Color("b06f10"), Color("b3173c"), Color("5a2fc0")]
 const CARDS := {
 	"revolver": [21, 0], "prata": [22, 0], "espingarda": [23, 0], "costas": [24, 0], "rifle": [25, 0], "ultima": [26, 0],
+	"gatling": [71, 0], "dinamite": [72, 0], "prego": [73, 0], "espora": [74, 0],
 	"olhado": [27, 1], "febre": [28, 1], "sangue": [29, 1], "sanguessuga": [30, 1], "coro": [31, 1], "contrato": [32, 1],
+	"cascavel": [75, 1], "boneca": [76, 1], "corvo": [77, 1], "caldeirao": [78, 1],
 	"poncho": [33, 2], "caixao": [34, 2], "viuva": [35, 2], "veu": [36, 2], "rosario": [37, 2], "cova": [38, 2],
+	"coroa": [79, 2], "ampulheta": [80, 2], "mariposa": [81, 2], "corrente": [82, 2],
 }
 const CARD := Vector2i(288, 400)
 ## nome: [peça em trim.gdshader, tamanho, tinta]

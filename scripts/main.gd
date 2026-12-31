@@ -80,8 +80,9 @@ func open_pause() -> void:
 	col.add_child(UIKit.button("Voltar ao menu", func() -> void:
 		close_pause()
 		show_menu(), 300))
-	if run:
-		col.add_child(UIKit.label("Sair agora encerra a jornada como derrota.", UIKit.NOTE, UIKit.MUTED, 320))
+	if run_open:
+		_keep()
+		col.add_child(UIKit.label("A jornada fica salva. Você continua deste ponto.", UIKit.NOTE, UIKit.MUTED, 320))
 	col.add_child(UIKit.button("Sair do jogo", _quit, 300))
 	first.grab_focus()
 
@@ -95,8 +96,10 @@ func close_pause() -> void:
 
 
 func show_menu() -> void:
-	_abandon()
+	_keep()
+	run_open = false
 	run = null
+	var saved := SaveGame.read()
 	Sfx.music("menu")
 	var box := _page("rua", 7, LEFT, 0.12)
 	var hero := UIKit.portrait("pistoleiro", 600)
@@ -106,20 +109,27 @@ func show_menu() -> void:
 	box.add_child(UIKit.image("ui/letreiro.webp", Vector2(500, 213)))
 	box.add_child(UIKit.label("Seis almas no tambor. Uma mesa no fim da rua.", UIKit.NOTE, UIKit.BONE))
 	box.add_child(_gap(8))
-	box.add_child(UIKit.button("Nova jornada", show_intro, 352))
-	var mid := _row(box, 8)
-	mid.add_child(UIKit.button("Desafios", show_challenges, 172))
-	mid.add_child(UIKit.button("Recordes", show_records, 172))
-	var last := _row(box, 8)
-	last.add_child(UIKit.button("Como jogar", show_rules, 172))
-	last.add_child(UIKit.button("Créditos", show_credits, 172))
-	box.add_child(UIKit.button("Sair", _quit, 172))
+	var doors: Array[Array] = [["Nova jornada", show_intro], ["Desafios", show_challenges], ["Recordes", show_records],
+		["Como jogar", show_rules], ["Créditos", show_credits], ["Sair", _quit]]
+	if saved:
+		box.add_child(UIKit.button("Continuar jornada", resume_run, 352))
+		box.add_child(UIKit.label(_saved_text(saved), UIKit.NOTE, UIKit.SOUL))
+	else:
+		box.add_child(UIKit.button("Nova jornada", show_intro, 352))
+		doors.pop_front()
+	var pair: HBoxContainer
+	for i in doors.size():
+		if i % 2 == 0:
+			pair = _row(box, 8)
+		pair.add_child(UIKit.button(doors[i][0], doors[i][1], 172))
 	box.add_child(_gap(4))
 	var row := _row(box, 4)
 	_option(row, func() -> String: return "Volume: %d%%" % roundi(Settings.volume * 100), _cycle_volume)
 	_option(row, func() -> String: return "Tremor: %s" % ("sim" if Settings.shake else "não"),
 		func() -> void: Settings.shake = not Settings.shake)
 	_option(row, func() -> String: return "Grão: %s" % ("sim" if Settings.grain else "não"), _toggle_grain)
+	_option(row, func() -> String: return "Tempo: %s" % ("livre" if Settings.clock == 0 else "%d s" % Settings.clock),
+		func() -> void: Settings.clock = Settings.CLOCKS[(Settings.CLOCKS.find(Settings.clock) + 1) % Settings.CLOCKS.size()])
 	if Profile.best() > 0:
 		box.add_child(UIKit.label("Recorde: %d pontos" % Profile.best(), UIKit.BODY, UIKit.BRASS))
 	box.add_child(UIKit.label("Esc: pausa      F11: tela cheia ou janela", UIKit.NOTE, UIKit.MUTED))
@@ -127,8 +137,8 @@ func show_menu() -> void:
 
 ## Botão de preferência: muda, grava e atualiza o próprio texto.
 func _option(row: Control, read: Callable, change: Callable) -> void:
-	var b := UIKit.button(read.call(), change, 172)
-	b.add_theme_font_size_override("font_size", 21)
+	var b := UIKit.button(read.call(), change, 134)
+	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(func() -> void:
 		Settings.save_file()
 		b.text = read.call())
@@ -150,7 +160,7 @@ func _toggle_grain() -> void:
 
 
 func show_rules() -> void:
-	var box := _page("saloon", 10, CENTER, 0.55)
+	var box := _page("saloon", 4, CENTER, 0.55)
 	_heading(box, "Como jogar")
 	var suits := _row(box, 16)
 	var why: Array[String] = [
@@ -173,6 +183,8 @@ func show_rules() -> void:
 		"Os naipes na mão de cada um ficam à vista. O rival também lê os seus hábitos.",
 		"Um golpe tira no máximo 3 almas. A partir da rodada 10, todo golpe tira 1 a mais.",
 		"Óbolos compram cartas, relíquias e itens. Itens são usados no duelo, antes de sacar.",
+		"O pavio marca o tempo da rodada. Se ele acabar, a sua carta sai sozinha.",
+		"Veneno e espinhos nunca tiram a última alma.",
 		"Vencer sem perder almas, ou em poucas rodadas, rende mais pontos.",
 	]), UIKit.BODY, UIKit.BONE, 960)
 	text.add_child(lines)
@@ -294,21 +306,184 @@ func _fill_hero(sheet: Control, id: String) -> void:
 		if part is Label:
 			(part as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(part)
-	var play := UIKit.button("Jogar com %s" % h["name"], show_sins.bind(id), 340)
+	var play := UIKit.button("Jogar com %s" % h["name"], show_builder.bind(id), 340)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(play)
 
 
-func start_run(hero: String, seed_value := randi(), sins := 0, daily := false) -> void:
+## Começa uma jornada. Só existe uma por vez: se houver outra salva, pergunta antes.
+func start_run(hero: String, seed_value := randi(), sins := 0, daily := false, deck: Array[String] = []) -> void:
+	var old := SaveGame.read()
+	if old and (old.daily or not old.path.is_empty()):
+		_ask_to_drop(old, func() -> void:
+			Profile.close_run(old, false)
+			SaveGame.erase()
+			start_run(hero, seed_value, sins, daily, deck))
+		return
 	run = RunState.new()
-	run.start(hero, seed_value, sins)
+	run.start(hero, seed_value, sins, deck)
 	run.daily = daily
+	if daily:
+		Profile.spend_daily(Profile.today())
 	run_open = true
 	show_path()
 
 
+func _ask_to_drop(old: RunState, on_yes: Callable) -> void:
+	var col := _panel(_page("cemiterio", 0, CENTER, 0.6), 640, 10)
+	_heading(col, "Há uma jornada em andamento")
+	col.add_child(UIKit.face(old.hero, 130))
+	col.add_child(UIKit.label(_saved_text(old), UIKit.BODY, UIKit.SOUL))
+	col.add_child(UIKit.label("Começar outra encerra esta como derrota.", UIKit.BODY, UIKit.BONE, 540))
+	col.add_child(UIKit.button("Continuar a que está salva", resume_run, 380))
+	col.add_child(UIKit.button("Desistir dela e começar outra", on_yes, 380))
+	col.add_child(UIKit.button("Voltar ao menu", show_menu, 380))
+
+
+func _saved_text(saved: RunState) -> String:
+	return "%s, %s, %d pontos" % [CharacterDB.HEROES[saved.hero]["name"],
+		str(CharacterDB.NIGHTS[saved.stage]["name"]).to_lower(), saved.score]
+
+
+## Volta ao ponto exato em que a jornada parou, até no meio de um duelo.
+func resume_run() -> void:
+	run = SaveGame.read()
+	if run == null:
+		show_menu()
+		return
+	run_open = true
+	if run.path.size() == run.stage:
+		show_path()
+	elif not run.paid.is_empty():
+		show_reward(run.paid)
+	elif run.here()["kind"] == "fogueira":
+		show_campfire()
+	elif run.here()["kind"] == "mercador":
+		if run.stock.is_empty():
+			run.open_shop()
+		show_merchant()
+	else:
+		start_duel()
+
+
+## Montar o baralho: a coleção à esquerda, as dez cartas escolhidas à direita.
+func show_builder(hero: String, on_done := Callable(), on_back := Callable()) -> void:
+	var deck := Profile.deck_of(hero)
+	var box := _page("saloon", 6, CENTER, 0.66)
+	_heading(box, "O baralho de %s" % CharacterDB.HEROES[hero]["name"], 560)
+	var row := _row(box, 16)
+	var grid := GridContainer.new()
+	grid.columns = 10
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 3)
+	row.add_child(grid)
+	var sheet := UIKit.plate(270)
+	sheet.custom_minimum_size.y = 420
+	row.add_child(sheet)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 1)
+	sheet.add_child(list)
+	var caption := UIKit.label("", UIKit.BODY, UIKit.BONE, 1180)
+	caption.custom_minimum_size.y = 58
+	box.add_child(caption)
+	var tags := {}
+	var go := UIKit.button("Usar este baralho", func() -> void:
+		Profile.keep_deck(hero, deck)
+		if on_done.is_valid():
+			on_done.call()
+		else:
+			show_sins(hero), 300)
+
+	var refresh := func(again: Callable, at: int) -> void:
+		for c in list.get_children():
+			list.remove_child(c)
+			c.queue_free()
+		var problem := CardDB.deck_problem(deck)
+		list.add_child(_name("%d de %d cartas" % [deck.size(), CardDB.DECK_SIZE]))
+		list.add_child(UIKit.label("Peso %d de %d" % [CardDB.deck_weight(deck), CardDB.MAX_WEIGHT], UIKit.BODY, UIKit.BRASS))
+		var rows: Array[Button] = []
+		for id: String in CardDB.CARDS:
+			var n := deck.count(id)
+			tags[id].text = "Peso %d%s" % [CardDB.weight(id), "" if n == 0 else "   x%d" % n]
+			tags[id].add_theme_color_override("font_color", UIKit.SOUL if n > 0 else UIKit.MUTED)
+			if n == 0:
+				continue
+			var b := UIKit.button("%s%s" % [CardDB.title(id), "" if n == 1 else "  x%d" % n], func() -> void: pass, 240)
+			b.custom_minimum_size.y = 31
+			b.add_theme_font_size_override("font_size", 19)
+			for state: String in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			b.add_theme_color_override("font_color", CardDB.suit_color(CardDB.suit(id)).lightened(0.15))
+			var place := rows.size()
+			b.pressed.connect(func() -> void:
+				deck.erase(id)
+				Sfx.play("card", -3.0)
+				caption.text = "%s saiu do baralho." % CardDB.title(id)
+				again.call(again, place))
+			rows.append(b)
+			list.add_child(b)
+		list.add_child(UIKit.label("Clique para tirar." if problem == "" else problem, UIKit.NOTE,
+			UIKit.MUTED if problem == "" else UIKit.BLOOD.lightened(0.2), 230))
+		go.disabled = problem != ""
+		if at >= 0 and not rows.is_empty():
+			rows[mini(at, rows.size() - 1)].grab_focus()
+
+	for s in 3:
+		for id: String in CardDB.CARDS:
+			if CardDB.suit(id) != s:
+				continue
+			var owned := Profile.owns(id)
+			var cell := VBoxContainer.new()
+			cell.add_theme_constant_override("separation", 0)
+			grid.add_child(cell)
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(82, 114)
+			for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+				b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			var face := CardFace.new(CardArt.face(id), Vector2(82, 114))
+			face.lively = owned
+			face.dim = 0.0 if owned else 1.0
+			b.add_child(face)
+			cell.add_child(b)
+			var tag := UIKit.label("", UIKit.NOTE, UIKit.MUTED)
+			tag.add_theme_font_size_override("font_size", 16)
+			cell.add_child(tag)
+			tags[id] = tag
+			b.mouse_entered.connect(func() -> void: b.grab_focus(true))
+			b.focus_exited.connect(func() -> void: face.glow = 0.0)
+			b.focus_entered.connect(func() -> void:
+				face.glow = 0.7
+				var about := CardDB.text(id).replace("\n", ". ")
+				caption.text = "%s. %s, calibre %d, arranca %d.\n%s" % [CardDB.title(id), CardDB.SUIT_NAMES[s],
+					CardDB.val(id, "cal"), CardDB.val(id, "dmg"),
+					(about if about != "" else "Sem efeito especial.") if owned else "Trancada: ganhe ou compre esta carta numa jornada para usar aqui."])
+			b.pressed.connect(func() -> void:
+				var no := CardDB.refuse(deck, id) if owned else "Trancada: ganhe ou compre esta carta numa jornada para usar aqui."
+				if no != "":
+					Sfx.play("clash", -10.0)
+					caption.text = no
+					return
+				deck.append(id)
+				Sfx.play("card")
+				refresh.call(refresh, -1))
+	refresh.call(refresh, -1)
+	var help: String = "Escolha %d cartas. Pelo menos %d de cada naipe, até %d iguais, e peso até %d.\nCartas ganhas ou compradas nas jornadas entram na coleção." % [
+		CardDB.DECK_SIZE, CardDB.MIN_SUIT, CardDB.MAX_COPIES, CardDB.MAX_WEIGHT]
+	caption.set_deferred("text", help)
+	var buttons := _row(box, 12)
+	buttons.add_child(go)
+	buttons.add_child(UIKit.button("Baralho padrão", func() -> void:
+		deck.assign(CharacterDB.hero_deck(hero))
+		refresh.call(refresh, -1)
+		caption.text = help, 240))
+	buttons.add_child(UIKit.button("Voltar", on_back if on_back.is_valid() else show_heroes.bind(hero), 180))
+	go.grab_focus.call_deferred(true)
+
+
+
 ## O mapa: o boneco anda até a parada escolhida, e só então a cena muda.
 func show_path() -> void:
+	_keep()
 	Sfx.music("mapa")
 	backdrop.go("trilha")
 	var map := TrailMap.new(run)
@@ -411,6 +586,16 @@ func start_duel() -> void:
 	backdrop.go(Backdrop.PLACES[enemy], true)
 	var view := DuelScreen.new()
 	view.setup(run.make_duel(), run.hero, enemy, run.enemy_skill(enemy), run.rival_seed())
+	view.time_limit = 45.0 if run.daily else float(Settings.clock)
+	if not run.fight.is_empty():
+		view.resume(run.fight)
+		if view.duel.is_over():
+			_on_duel_finished(view.duel.fighters[1].souls <= 0, view)
+			view.free()
+			return
+	view.changed.connect(func() -> void:
+		run.fight = view.snapshot()
+		SaveGame.write(run))
 	view.finished.connect(_on_duel_finished.bind(view))
 	_swap(view)
 
@@ -431,6 +616,7 @@ func show_reward(paid: Dictionary) -> void:
 	Sfx.music("mapa")
 	Sfx.play("coin")
 	var box := _page("", 6, CENTER, 0.5)
+	_keep()
 	_heading(box, "O corpo ainda está quente")
 	var gains := _row(box, 18)
 	gains.add_child(_soul_row())
@@ -442,7 +628,7 @@ func show_reward(paid: Dictionary) -> void:
 		why.append("%s %d" % [l[0], l[1]])
 	box.add_child(UIKit.label(",  ".join(why), UIKit.NOTE, UIKit.BONE))
 	_relic_line(box, paid["relic"])
-	box.add_child(UIKit.label("Leve uma carta", UIKit.BODY, UIKit.BRASS))
+	box.add_child(UIKit.label("Leve uma carta. Ela também entra na sua coleção.", UIKit.BODY, UIKit.BRASS))
 	_offer(box, run.reward_cards())
 	box.add_child(UIKit.button("Não levar nada", _next))
 
@@ -470,6 +656,7 @@ func show_merchant() -> void:
 
 func show_end(won: bool) -> void:
 	run_open = false
+	SaveGame.erase()
 	var result := Profile.close_run(run, won)
 	Sfx.music("menu" if won else "derrota")
 	Sfx.play("victory" if won else "defeat", 0.0, 0.0)
@@ -508,21 +695,23 @@ func show_end(won: bool) -> void:
 	buttons.add_child(UIKit.button("Menu", show_menu, 160))
 
 
-## Sair no meio de uma jornada conta como derrota: a sequência de vitórias vale alguma coisa.
-func _abandon() -> void:
-	if run_open and (run.daily or not run.path.is_empty()):
-		Profile.close_run(run, false)
-	run_open = false
+## Grava a jornada como está. Fechar o jogo ou ir ao menu não perde nada.
+func _keep() -> void:
+	if not run_open:
+		return
+	if screen is DuelScreen and run.paid.is_empty():
+		run.fight = (screen as DuelScreen).snapshot()
+	SaveGame.write(run)
 
 
 func _quit() -> void:
-	_abandon()
+	_keep()
 	get_tree().quit()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_abandon()
+		_keep()
 
 
 ## Dificuldade: cada pecado se soma aos anteriores e paga mais pontos.
@@ -533,7 +722,7 @@ func show_sins(hero: String) -> void:
 	box.add_child(UIKit.label("Eles se somam. Cada um rende 15% a mais de pontos.", UIKit.NOTE, UIKit.BONE))
 	var row := _row(box, 8)
 	var list := _panel(box, 760, 3)
-	var go := UIKit.button("", func() -> void: start_run(hero, randi(), sins_pick), 340)
+	var go := UIKit.button("", func() -> void: start_run(hero, randi(), sins_pick, false, Profile.deck_of(hero)), 340)
 	var lines: Array[Label] = []
 	for sin in CharacterDB.SINS:
 		var l := UIKit.label("", UIKit.BODY, UIKit.BONE)
@@ -567,7 +756,7 @@ func show_sins(hero: String) -> void:
 	box.add_child(_gap(2))
 	var buttons := _row(box, 14)
 	buttons.add_child(go)
-	buttons.add_child(UIKit.button("Voltar", show_heroes.bind(hero), 200))
+	buttons.add_child(UIKit.button("Voltar", show_builder.bind(hero), 200))
 	marks[sins_pick].grab_focus.call_deferred(true)
 
 
@@ -584,19 +773,17 @@ func show_challenges() -> void:
 	day.add_child(_name("O Ritual do Dia", UIKit.BRASS))
 	day.add_child(UIKit.face(plan["hero"], 130))
 	day.add_child(UIKit.label("%s, %s" % [CharacterDB.HEROES[plan["hero"]]["name"], ("com " if plan["sin"] > 0 else "") + _sins_text(plan["sin"])], UIKit.BODY))
-	day.add_child(UIKit.label("O mesmo mapa, os mesmos rivais e a mesma loja para todo mundo que jogar hoje. Só a primeira tentativa vale.",
+	day.add_child(UIKit.label("O mesmo mapa, os mesmos rivais e a mesma loja para todo mundo que jogar hoje. O baralho é o padrão do personagem, e só a primeira tentativa vale.",
 		UIKit.BODY, UIKit.MUTED, 440))
 	if used:
 		day.add_child(UIKit.label("Sua tentativa de hoje: %s" % ("%d pontos" % Profile.daily_score if Profile.daily_score >= 0 else "abandonada"),
 			UIKit.BODY, UIKit.SOUL, 440))
 	day.add_child(UIKit.button("Treinar de novo" if used else "Começar o Ritual", func() -> void:
-		if not used:
-			Profile.spend_daily(date)
 		start_run(plan["hero"], plan["seed"], plan["sin"], not used), 320))
 
 	var duel := _panel(row, 520, 7)
 	duel.add_child(_name("Código de um amigo", UIKit.BRASS))
-	duel.add_child(UIKit.label("Toda jornada tem um código, mostrado no mapa e no final. Quem digitar o mesmo código enfrenta o mesmo caminho, com o mesmo personagem. Vence quem fizer mais pontos.",
+	duel.add_child(UIKit.label("Toda jornada tem um código, mostrado no mapa e no final. Quem digitar o mesmo código enfrenta o mesmo caminho, com o mesmo personagem e o baralho que quiser. Vence quem fizer mais pontos.",
 		UIKit.BODY, UIKit.MUTED, 440))
 	var field := LineEdit.new()
 	field.placeholder_text = "10-ABCDEF"
@@ -616,7 +803,8 @@ func show_challenges() -> void:
 		if found.is_empty():
 			answer.text = "Esse código não existe. Confira as letras."
 		else:
-			start_run(found["hero"], found["seed"], found["sin"])
+			show_builder(found["hero"], func() -> void:
+				start_run(found["hero"], found["seed"], found["sin"], false, Profile.deck_of(found["hero"])), show_challenges)
 	field.text_submitted.connect(func(_t: String) -> void: go.call())
 	duel.add_child(UIKit.button("Aceitar o desafio", go, 320))
 	duel.add_child(answer)
@@ -701,6 +889,7 @@ func _describe_stop(info: Control, night: int, lane: int) -> void:
 
 func _enter_stop(lane: int) -> void:
 	var node := run.enter(lane)
+	_keep()
 	match node["kind"]:
 		"fogueira": show_campfire()
 		"mercador":
@@ -730,6 +919,7 @@ func _fill_shop(box: Control, at: int, line: String) -> void:
 	for c in box.get_children():
 		box.remove_child(c)
 		c.queue_free()
+	_keep()
 	_heading(box, "Vendedor de Almas")
 	var wallet := _row(box, 18)
 	wallet.add_child(_purse())
@@ -770,8 +960,9 @@ func _fill_shop(box: Control, at: int, line: String) -> void:
 			func() -> void: caption.text = "%s\n%s" % [title, text],
 			func() -> void:
 				if run.buy(offer):
+					var fresh: bool = offer["type"] == "carta" and Profile.learn(id)
 					Sfx.play("coin")
-					_fill_shop(box, i, "%s agora é seu. Ele sorri com dentes que não são dele." % title)
+					_fill_shop(box, i, ("%s entrou também na sua coleção." if fresh else "%s: negócio fechado. Ele sorri com dentes que não são dele.") % title)
 				else:
 					Sfx.play("clash", -10.0)
 					caption.text = deny))
@@ -992,6 +1183,7 @@ func _offer(parent: Control, ids: Array[String]) -> void:
 		card.pressed.connect(func() -> void:
 			Sfx.play("card")
 			run.deck.append(id)
+			Profile.learn(id)
 			_next())
 		col.add_child(card)
 		col.add_child(_gap(4))

@@ -33,6 +33,8 @@ class Fighter:
 	var powder := false      # pólvora: vale só nesta rodada
 	var salt := false        # círculo de sal: vale só nesta rodada
 	var lost := 0            # almas perdidas no duelo inteiro
+	var venom := 0           # almas que o veneno tira no fim da próxima rodada
+	var fell := false        # perdeu a rodada anterior
 
 	func hand_suits() -> Array[int]:
 		var counts: Array[int] = [0, 0, 0]
@@ -46,6 +48,19 @@ class Fighter:
 		if relics.has(suit_relics[as_suit]):
 			c += 1
 		return c
+
+	## Almas que a carta arranca agora, ao vencer pelo naipe.
+	func bite(id: String, round_now: int) -> int:
+		return CardDB.val(id, "dmg") + (CardDB.val(id, "revenge") if fell else 0) \
+			+ (CardDB.val(id, "late") if round_now >= CardDB.LATE else 0) \
+			+ (CardDB.val(id, "desperate") if souls <= CardDB.DESPERATE else 0)
+
+	## Perda fora do golpe. Nunca tira a última alma.
+	func bleed(n: int) -> int:
+		var taken := clampi(n, 0, maxi(souls - 1, 0))
+		souls -= taken
+		lost += taken
+		return taken
 
 	func stake_cost() -> int:
 		return STAKE_COST - int(relics.has("luva"))
@@ -171,15 +186,31 @@ func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
 			by = "calibre"
 			notes.append("A Ferradura Torta decidiu o empate.")
 
+	var due: Array[int] = [fighters[0].venom, fighters[1].venom]
+	fighters[0].venom = 0
+	fighters[1].venom = 0
 	var damage := 0
+	var lost: Array[int] = [0, 0]
 	if winner >= 0:
 		damage = _apply_hit(winner, by, cards, stakes, powers, notes)
+		lost[1 - winner] += damage
+		var stung := fighters[winner].bleed(CardDB.val(cards[1 - winner], "thorn"))
+		lost[winner] += stung
+		if stung > 0:
+			notes.append("%s fere quem venceu." % CardDB.title(cards[1 - winner]))
+	if not is_over():
+		for i in 2:
+			var sick := fighters[i].bleed(due[i])
+			lost[i] += sick
+			if sick > 0:
+				notes.append("O veneno tira %d alma de %s." % [sick, fighters[i].name])
 
 	for i in 2:
 		var f := fighters[i]
 		f.gain_ash(1)
 		f.powder = false
 		f.salt = false
+		f.fell = winner == 1 - i
 		f.history.append(CardDB.suit(cards[i]))
 		f.hand.remove_at(int(choices[i]["index"]))
 		f.discard.append(cards[i])
@@ -188,7 +219,7 @@ func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
 
 	return {
 		"cards": cards, "suits": suits, "winner": winner, "by": by,
-		"damage": damage, "notes": notes, "stakes": stakes, "powers": powers,
+		"damage": damage, "lost": lost, "notes": notes, "stakes": stakes, "powers": powers,
 	}
 
 
@@ -200,7 +231,7 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 	var wc := cards[winner]
 	var lc := cards[loser]
 
-	var damage := CardDB.val(wc, "dmg") if by == "naipe" else 1
+	var damage := w.bite(wc, round_n) if by == "naipe" else maxi(CardDB.val(wc, "tie_dmg"), 1)
 	damage += int(stakes[0]) + int(stakes[1])
 	damage += CardDB.val(lc, "lose_extra")
 	if powers[winner] and w.power == "tiro":
@@ -216,16 +247,17 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 		damage += 1
 	damage = mini(damage, MAX_DAMAGE)
 
-	damage -= CardDB.val(lc, "lose_shield")
-	if damage > 0 and l.salt:
-		damage -= 2
-		notes.append("O Círculo de Sal segura o golpe.")
-	if damage > 0 and l.relics.has("dente") and not l.tooth_used:
-		l.tooth_used = true
-		damage -= 1
-		notes.append("O Dente do Enforcado segurou uma alma.")
-	if powers[loser] and l.power == "ossos":
-		damage = 0
+	if CardDB.val(wc, "pierce") == 0:
+		damage -= CardDB.val(lc, "lose_shield")
+		if damage > 0 and l.salt:
+			damage -= 2
+			notes.append("O Círculo de Sal segura o golpe.")
+		if damage > 0 and l.relics.has("dente") and not l.tooth_used:
+			l.tooth_used = true
+			damage -= 1
+			notes.append("O Dente do Enforcado segurou uma alma.")
+		if powers[loser] and l.power == "ossos":
+			damage = 0
 	damage = maxi(damage, 0)
 	l.lost += damage
 	l.souls = maxi(l.souls - damage, 0)
@@ -236,6 +268,8 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 	var stolen := mini(CardDB.val(wc, "win_steal"), l.ash)
 	l.gain_ash(-stolen)
 	w.gain_ash(stolen)
+	l.gain_ash(-CardDB.val(wc, "win_burn"))
+	l.venom += CardDB.val(wc, "venom")
 	w.souls = mini(w.souls + CardDB.val(wc, "win_heal"), w.max_souls)
 	l.gain_ash(1 + CardDB.val(lc, "lose_ash"))
 
@@ -264,3 +298,22 @@ func _shuffle(pile: Array[String]) -> void:
 		var tmp := pile[i]
 		pile[i] = pile[j]
 		pile[j] = tmp
+
+
+# --- Guardar e retomar ---
+
+func to_dict() -> Dictionary:
+	return {"a": SaveGame.pack(fighters[0]), "b": SaveGame.pack(fighters[1]),
+		"round": round_n, "midnight": midnight, "dice": rng.state}
+
+
+static func from_dict(data: Dictionary) -> Duel:
+	var d := Duel.new()
+	for key: String in ["a", "b"]:
+		var f := Fighter.new()
+		SaveGame.unpack(f, data[key])
+		d.fighters.append(f)
+	d.round_n = data["round"]
+	d.midnight = data["midnight"]
+	d.rng.state = data["dice"]
+	return d

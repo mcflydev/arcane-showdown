@@ -14,7 +14,7 @@ static func choose(d: Duel, side: int, skill: float, rng: RandomNumberGenerator,
 	var can_pact := me.power == "pacto" and me.ash >= me.power_cost
 	for i in me.hand.size():
 		for pact: bool in ([false, true] if can_pact else [false]):
-			var ev := _value(me, foe, me.hand[i], pact, odds)
+			var ev := _value(me, foe, me.hand[i], pact, odds, d.round_n)
 			# Ruído impede que o jogador decore a resposta "certa" da máquina.
 			var noise := rng.randf_range(-1.0, 1.0) * lerpf(1.6, 0.7, skill)
 			var score := ev + noise - (0.45 if pact else 0.0)
@@ -58,18 +58,19 @@ static func _predict(foe: Duel.Fighter, skill: float, not_suit: int) -> Array[fl
 
 
 static func _value(me: Duel.Fighter, foe: Duel.Fighter, id: String, pact: bool,
-		odds: Array[float]) -> float:
+		odds: Array[float], round_now: int) -> float:
 	var suit := CardDB.suit(id)
 	if pact:
 		suit = CardDB.counter_of(suit)
 	var out := 0.0
 	for s in 3:
 		if CardDB.beats(suit, s):
-			var dmg := CardDB.val(id, "dmg")
-			out += odds[s] * (dmg + (1.5 if dmg >= foe.souls else 0.0))
+			var dmg := me.bite(id, round_now)
+			out += odds[s] * (dmg + (1.5 if dmg >= foe.souls else 0.0)
+				+ 0.7 * CardDB.val(id, "venom") + 0.12 * CardDB.val(id, "win_burn"))
 		elif CardDB.beats(s, suit):
-			var hurt := 1.3 + CardDB.val(id, "lose_extra") - CardDB.val(id, "lose_shield")
+			var hurt := 1.3 + CardDB.val(id, "lose_extra") - CardDB.val(id, "lose_shield") - 0.8 * CardDB.val(id, "thorn")
 			out -= odds[s] * (hurt + (1.0 if me.souls <= 1 else 0.0))
 		else:
-			out += odds[s] * clampf((me.calibre(id, suit) - 2.5) * 0.4, -0.8, 0.8)
+			out += odds[s] * clampf((me.calibre(id, suit) - 2.5) * 0.4, -0.8, 0.8) + (0.4 if CardDB.val(id, "tie_dmg") > 1 else 0.0)
 	return out
