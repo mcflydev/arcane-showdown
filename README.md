@@ -85,7 +85,6 @@ Dá para jogar com mouse ou só com o teclado. **Esc** pausa e **F11** alterna a
 
 ## O que ainda falta
 
-- Salvar no meio de uma jornada
 - Mais rivais
 - Modo online, que por enquanto é só uma vontade
 
