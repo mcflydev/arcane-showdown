@@ -183,6 +183,12 @@ func show_credits() -> void:
 		"“Eyes In The Void” e “Desperation”, de Scott Buckley.",
 		"Licença CC-BY 4.0. www.scottbuckley.com.au",
 	]), UIKit.BODY, UIKit.BONE))
+	text.add_child(_name("Efeitos sonoros", UIKit.BRASS))
+	text.add_child(UIKit.label("\n".join([
+		"Shark_Anthony, LilMati, csaszi, Breviceps, cedarstudios, shelbyshark,",
+		"serøutōnin--deprivəd, timgormly, dsp9000, daandraait, MKzing,",
+		"aoristos (freesound.org) e Kenney (kenney.nl). Domínio público, CC0.",
+	]), UIKit.BODY, UIKit.BONE))
 	text.add_child(_name("Letras", UIKit.BRASS))
 	text.add_child(UIKit.label("\n".join([
 		"Pirata One, de Rodrigo Fuenzalida e Nicolas Massi.",

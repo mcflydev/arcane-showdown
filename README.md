@@ -25,7 +25,7 @@ Sou programador iniciante, de **JavaScript**. Não mexo com Godot nem com GDScri
 | Este README | Claude, a meu pedido |
 | Retratos dos personagens | Gerados por mim no ChatGPT, com prompts escritos pelo Claude (o do Silas serviu de referência) |
 | Cenários, cartas, ícones e interface | Desenhados por código escrito pelo Claude |
-| Efeitos sonoros | Sintetizados por código escrito pelo Claude |
+| Efeitos sonoros | Gravações livres de vários autores, escolhidas e cortadas pelo Claude |
 | Músicas | Scott Buckley, músico de verdade, com licença livre |
 
 Então este repositório não mostra o que eu sei programar. O que eu estudo é JavaScript, e nada aqui foi escrito nele. É um experimento pessoal, para ver até onde uma ideia chega desse jeito.
@@ -80,12 +80,14 @@ O equilíbrio foi testado mais por partidas automáticas do que por gente jogand
 | `scripts/core` | Regras do duelo, cartas, personagens e a jornada |
 | `scripts/ui` | Telas, efeitos e som |
 | `assets` | Imagens, letras, sons e músicas |
-| `tools` | Scripts que geram a arte, o ícone e os efeitos sonoros |
+| `tools` | Scripts que geram a arte e o ícone e cortam os efeitos sonoros |
 | `tests` | Testes das regras e partidas automáticas |
 
 ## Créditos e licenças
 
 **Músicas**, de [Scott Buckley](https://www.scottbuckley.com.au), com licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): *A Dragon's Lullaby*, *Katabasis I*, *Juggernaut*, *Eyes In The Void* e *Desperation*.
+
+**Efeitos sonoros**, em domínio público (CC0): Shark_Anthony, LilMati, csaszi, Breviceps, cedarstudios, shelbyshark, serøutōnin--deprivəd, timgormly, dsp9000, daandraait, MKzing e aoristos, do [Freesound](https://freesound.org), e [Kenney](https://kenney.nl). Os links de cada som estão em `tools/original/sons/LICENCA.txt`.
 
 **Letras**, com licença SIL Open Font: *Pirata One*, de Rodrigo Fuenzalida e Nicolas Massi, e *IM Fell English*, de Igino Marini.
 

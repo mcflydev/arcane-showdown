@@ -3,7 +3,7 @@ extends Node
 ## Toca efeitos e música. Sem instância (testes de regra), as chamadas não fazem nada.
 
 const EFFECTS: Array[String] = ["shot", "curse", "shroud", "clash", "cylinder", "reload", "soul",
-	"card", "click", "power", "bell", "heart", "victory", "defeat"]
+	"click", "power", "bell", "heart", "victory", "defeat"]
 const SUIT_HITS: Array[String] = ["shot", "curse", "shroud"]
 ## Volume de cada música, em decibéis: iguala as gravações e deixa os efeitos na frente.
 const MUSIC := {"menu": -6.0, "mapa": -6.0, "duelo": -9.0, "chefe": -9.0, "derrota": -3.0}
@@ -23,6 +23,12 @@ func _ready() -> void:
 	instance = self
 	for id in EFFECTS:
 		streams[id] = load("res://assets/audio/%s.wav" % id)
+	# Quatro gravações de carta, sorteadas sem repetir a última.
+	var cards := AudioStreamRandomizer.new()
+	cards.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	for i in 4:
+		cards.add_stream(-1, load("res://assets/audio/card%d.wav" % (i + 1)))
+	streams["card"] = cards
 	for i in 10:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
