@@ -195,6 +195,11 @@ static func portrait(id: String, side: float) -> TextureRect:
 	return image("portraits/%s.webp" % id, Vector2(side, side))
 
 
+## O rosto de perto, para retratos pequenos.
+static func face(id: String, side: float) -> TextureRect:
+	return image("portraits/%s_rosto.webp" % id, Vector2(side, side))
+
+
 ## Painel nobre, com filete e estrelas. Precisa de pelo menos 80 de altura.
 static func panel(width := 0) -> PanelContainer:
 	return _box("painel", Vector2(36, 36), Vector2(30, 24), width)

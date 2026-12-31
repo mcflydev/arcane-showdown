@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3dwdclhkpen5"
-path="res://.godot/imported/silas.webp-ef59c99b60272ed99bb28d008fa93968.ctex"
+uid="uid://7qp7gk6tivyb"
+path="res://.godot/imported/xerife_rosto.webp-886c66599a3f4e443bc0ec4fdf5f92e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/original/silas.webp"
-dest_files=["res://.godot/imported/silas.webp-ef59c99b60272ed99bb28d008fa93968.ctex"]
+source_file="res://assets/art/portraits/xerife_rosto.webp"
+dest_files=["res://.godot/imported/xerife_rosto.webp-886c66599a3f4e443bc0ec4fdf5f92e0.ctex"]
 
 [params]
 

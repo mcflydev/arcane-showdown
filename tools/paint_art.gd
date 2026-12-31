@@ -141,16 +141,15 @@ func _original(id: String) -> bool:
 	var img := Image.load_from_file(path)
 	img.convert(Image.FORMAT_RGBA8)
 	img.resize(1254, 1254, Image.INTERPOLATE_LANCZOS)
-	var soft := img.duplicate() as Image
-	soft.resize(78, 78, Image.INTERPOLATE_LANCZOS)
-	soft.resize(img.get_width(), img.get_height(), Image.INTERPOLATE_CUBIC)
+	_close_up(img, id)
+	var outside := _outside(img)
 	for y in img.get_height():
 		for x in img.get_width():
-			if Vector2(x - 625, y - 629).length() < 586.0:
+			if Vector2(x - 625, y - 629).length() < 580.0:
 				continue
 			var c := img.get_pixel(x, y)
-			var s := soft.get_pixel(x, y)
-			c.a = maxf(smoothstep(0.05, 0.20, maxf(c.r, maxf(c.g, c.b))), 0.9 * smoothstep(0.035, 0.12, maxf(s.r, maxf(s.g, s.b))))
+			var ink := smoothstep(0.05, 0.20, maxf(c.r, maxf(c.g, c.b)))
+			c.a = lerpf(1.0, ink, smoothstep(0.3, 0.7, outside.get_pixel(x, y).r))
 			img.set_pixel(x, y, c)
 	_save(img, "portraits/" + id, Vector2i(640, 640))
 	if id == "pistoleiro":
@@ -158,6 +157,97 @@ func _original(id: String) -> bool:
 		img.save_png(ART + "icon.png")
 	return true
 
+
+## Marca o preto de fora: entra pelas bordas e para no contorno do desenho, sem passar
+## por frestas pequenas. Assim as roupas escuras que saem do aro continuam inteiras.
+func _outside(img: Image) -> Image:
+	const N := 418
+	const GAP := 2
+	var small := img.duplicate() as Image
+	small.resize(N, N, Image.INTERPOLATE_LANCZOS)
+	var wall := PackedByteArray()
+	wall.resize(N * N)
+	for y in N:
+		for x in N:
+			var c := small.get_pixel(x, y)
+			var inside := Vector2(x - N * 0.4985, y - N * 0.5016).length() < N * 0.467
+			if inside or maxf(c.r, maxf(c.g, c.b)) > 0.075:
+				for v in range(maxi(y - GAP, 0), mini(y + GAP, N - 1) + 1):
+					for u in range(maxi(x - GAP, 0), mini(x + GAP, N - 1) + 1):
+						wall[v * N + u] = 1
+	var open: Array[int] = []
+	for n in N:
+		open.append_array([n, n * N, n * N + N - 1])
+	var seen := PackedByteArray()
+	seen.resize(N * N)
+	while not open.is_empty():
+		var at: int = open.pop_back()
+		if seen[at] or wall[at]:
+			continue
+		seen[at] = 1
+		var x := at % N
+		if x > 0:
+			open.append(at - 1)
+		if x < N - 1:
+			open.append(at + 1)
+		if at >= N:
+			open.append(at - N)
+		if at < N * (N - 1):
+			open.append(at + N)
+	var mask := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
+	mask.fill(Color.BLACK)
+	for at in N * N:
+		if seen[at]:
+			mask.fill_rect(Rect2i(at % N - GAP, at / N - GAP, GAP * 2 + 1, GAP * 2 + 1), Color.WHITE)
+	mask.resize(N / 2, N / 2, Image.INTERPOLATE_BILINEAR)
+	mask.resize(img.get_width(), img.get_height(), Image.INTERPOLATE_CUBIC)
+	return mask
+
+
+## Centro do rosto em cada ilustração de 1254 px.
+const FACES := {
+	"pistoleiro": Vector2(711, 440), "elfo": Vector2(715, 430), "esqueleto": Vector2(690, 470),
+	"bruxo": Vector2(690, 410), "coveiro": Vector2(740, 410), "bandoleiro": Vector2(750, 450),
+	"viuva": Vector2(680, 420), "oco": Vector2(750, 440), "xerife": Vector2(700, 430),
+	"madre": Vector2(690, 360), "carrasco": Vector2(690, 340), "barao": Vector2(670, 340),
+}
+
+
+## Versão de perto, para os tamanhos pequenos: o rosto mais claro dentro do mesmo aro.
+func _close_up(img: Image, id: String) -> void:
+	const SIDE := 400
+	const RIM := 0.93
+	var middle := Vector2(627, 627)
+	var face: Vector2 = FACES[id]
+	var reach := minf(340.0, 566.0 - face.distance_to(middle))
+	# A cor do aro vem do trecho limpo do original, no alto à direita.
+	var metal := Color.BLACK
+	for n in 200:
+		var spot := img.get_pixelv(Vector2i(middle + Vector2.from_angle(-1.2 + n * 0.004) * (572.0 + n % 14)))
+		metal += spot / 200.0
+	metal = metal * (0.42 / maxf(metal.get_luminance(), 0.05))
+	metal = metal.lerp(Color.from_hsv(metal.h, metal.s * 0.6, 0.42), 0.6)
+	var wear := FastNoiseLite.new()
+	wear.frequency = 0.09
+	var out := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for y in SIDE:
+		for x in SIDE:
+			var at := (Vector2(x, y) + Vector2(0.5, 0.5)) / SIDE * 2.0 - Vector2.ONE
+			var far := at.length()
+			var c := Color.BLACK
+			if far > 1.0:
+				continue
+			if far < RIM:
+				c = img.get_pixelv(Vector2i(face + at / RIM * reach))
+				c = Color(pow(c.r, 0.76), pow(c.g, 0.76), pow(c.b, 0.76)) * 1.12
+				c = c.lerp(Color.BLACK, smoothstep(RIM - 0.05, RIM, far))
+			else:
+				var body := smoothstep(RIM, RIM + 0.012, far) * (1.0 - smoothstep(0.972, 0.985, far))
+				c = metal * body * (0.45 if wear.get_noise_2d(x, y) > 0.22 else 1.0)
+			c = c.clamp()
+			c.a = 1.0 - smoothstep(0.985, 1.0, far)
+			out.set_pixel(x, y, c)
+	_save(out, "portraits/%s_rosto" % id, Vector2i(320, 320))
 
 ## Peças da interface, carimbos e letreiro.
 func _trims() -> void:

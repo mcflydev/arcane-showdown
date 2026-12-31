@@ -200,14 +200,14 @@ func show_heroes(focus_id := "pistoleiro") -> void:
 		pick.custom_minimum_size = Vector2(124, 124)
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			pick.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		var face := UIKit.portrait(id, 124)
-		face.pivot_offset = Vector2(62, 62)
+		var face := UIKit.face(id, 116)
+		face.pivot_offset = Vector2(58, 58)
 		pick.add_child(face)
 		faces[id] = face
 		var show := func() -> void:
 			_fill_hero(sheet, id)
 			for other: String in faces:
-				faces[other].modulate = Color.WHITE if other == id else Color(0.5, 0.46, 0.52)
+				faces[other].modulate = Color.WHITE if other == id else Color(0.62, 0.58, 0.64)
 				faces[other].scale = Vector2.ONE * (1.1 if other == id else 0.94)
 		pick.focus_entered.connect(show)
 		pick.mouse_entered.connect(pick.grab_focus)
@@ -267,7 +267,7 @@ func show_path() -> void:
 		col.add_child(UIKit.label(KIND_NAMES[kind], UIKit.NOTE, UIKit.BRASS))
 		if opt.has("enemy"):
 			var e: Dictionary = CharacterDB.ENEMIES[opt["enemy"]]
-			col.add_child(UIKit.portrait(opt["enemy"], 180))
+			col.add_child(UIKit.portrait(opt["enemy"], 196))
 			col.add_child(_name(str(e["name"])))
 			col.add_child(UIKit.label("%d almas. %s" % [e["souls"], e["hint"]], UIKit.BODY, UIKit.MUTED, 330))
 			var prize := "Prêmio: uma carta"
@@ -308,7 +308,7 @@ func _trail(box: Control) -> void:
 			trail.add_child(UIKit.icon("astro", 20, UIKit.ARCANE))
 		var tint := UIKit.BONE if here else (Color("5d5560") if i < run.stage else Color("9a8f86"))
 		if kinds.has("chefe"):
-			trail.add_child(UIKit.image("portraits/barao.webp", Vector2(66, 66), Color.WHITE if here else Color(0.7, 0.66, 0.7)))
+			trail.add_child(UIKit.image("portraits/barao_rosto.webp", Vector2(66, 66), Color.WHITE if here else Color(0.7, 0.66, 0.7)))
 		else:
 			trail.add_child(UIKit.icon(icon, 46 if here else 34, tint))
 		if here:
@@ -464,7 +464,7 @@ func show_end(won: bool) -> void:
 	var row := _row(box, 26)
 	var face := UIKit.portrait(run.hero, 320)
 	if not won:
-		face.modulate = Color(0.5, 0.46, 0.5)
+		face.modulate = Color(0.72, 0.62, 0.68)
 	row.add_child(face)
 	var sheet := UIKit.paper(620)
 	sheet.size_flags_vertical = Control.SIZE_SHRINK_CENTER

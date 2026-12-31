@@ -157,7 +157,7 @@ func _identity(id: String, title: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	box.add_child(row)
-	var pic := UIKit.portrait(id, 158)
+	var pic := UIKit.face(id, 150)
 	portraits.push_back(pic)
 	row.add_child(pic)
 	var cyl := SoulCylinder.new()

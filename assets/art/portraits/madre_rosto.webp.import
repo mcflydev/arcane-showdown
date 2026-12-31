@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsdxlydwsfegy"
-path="res://.godot/imported/pistoleiro.webp-2eb5a2318dea80265a31b84b932add39.ctex"
+uid="uid://byeu1xou28ukt"
+path="res://.godot/imported/madre_rosto.webp-7266023c929e75d52bea21a2ec7dba68.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/original/pistoleiro.webp"
-dest_files=["res://.godot/imported/pistoleiro.webp-2eb5a2318dea80265a31b84b932add39.ctex"]
+source_file="res://assets/art/portraits/madre_rosto.webp"
+dest_files=["res://.godot/imported/madre_rosto.webp-7266023c929e75d52bea21a2ec7dba68.ctex"]
 
 [params]
 
