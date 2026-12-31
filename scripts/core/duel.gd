@@ -1,0 +1,207 @@
+class_name Duel
+extends RefCounted
+## Regras puras do duelo, sem interface. Os dois lados escolhem em segredo e
+## resolve() aplica a rodada. Com a mesma semente, o resultado é sempre o mesmo.
+##
+## Escolha: {"index": carta na mão, "stake": subiu a aposta, "power": usou a habilidade}
+
+const HAND_SIZE := 4
+const MAX_SOULS := 6
+const MAX_ASH := 6
+const STAKE_COST := 2
+const MAX_DAMAGE := 3
+const MIDNIGHT := 10
+
+
+class Fighter:
+	var name := ""
+	var power := ""
+	var power_cost := 3
+	var souls := MAX_SOULS
+	var max_souls := MAX_SOULS
+	var ash := 1
+	var second_wind := 0
+	var relics: Array[String] = []
+	var draw_pile: Array[String] = []
+	var hand: Array[String] = []
+	var discard: Array[String] = []
+	var history: Array[int] = []
+	var tooth_used := false
+
+	func hand_suits() -> Array[int]:
+		var counts: Array[int] = [0, 0, 0]
+		for id in hand:
+			counts[CardDB.suit(id)] += 1
+		return counts
+
+	func calibre(id: String, as_suit: int) -> int:
+		var c := CardDB.val(id, "cal")
+		var suit_relics: Array[String] = ["estrela", "vela", "mortalha"]
+		if relics.has(suit_relics[as_suit]):
+			c += 1
+		return c
+
+	func gain_ash(n: int) -> void:
+		ash = clampi(ash + n, 0, MAX_ASH)
+
+
+var fighters: Array[Fighter] = []
+var round_n := 1
+var rng := RandomNumberGenerator.new()
+
+
+func start(a: Fighter, b: Fighter, seed_value: int) -> void:
+	rng.seed = seed_value
+	fighters = [a, b]
+	for f in fighters:
+		if f.relics.has("dado"):
+			f.gain_ash(2)
+		_shuffle(f.draw_pile)
+		_refill(f)
+
+
+func is_over() -> bool:
+	return fighters[0].souls <= 0 or fighters[1].souls <= 0
+
+
+func is_midnight() -> bool:
+	return round_n >= MIDNIGHT
+
+
+func choice_suit(side: int, choice: Dictionary) -> int:
+	var s := CardDB.suit(fighters[side].hand[int(choice["index"])])
+	if choice.get("power", false) and fighters[side].power == "pacto":
+		return CardDB.counter_of(s)
+	return s
+
+
+## Visão do elfo: paga o custo e revela um naipe que o rival NÃO vai jogar.
+func use_sight(side: int, rival_choice: Dictionary) -> int:
+	var f := fighters[side]
+	if f.power != "olho" or f.ash < f.power_cost:
+		return -1
+	f.ash -= f.power_cost
+	var played := choice_suit(1 - side, rival_choice)
+	return (played + rng.randi_range(1, 2)) % 3
+
+
+func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
+	var choices: Array[Dictionary] = [choice_a, choice_b]
+	var cards: Array[String] = []
+	var suits: Array[int] = []
+	var stakes: Array[bool] = [false, false]
+	var powers: Array[bool] = [false, false]
+	var notes: Array[String] = []
+
+	for i in 2:
+		var f := fighters[i]
+		# Nunca confia no que o jogador diz poder pagar: confere aqui.
+		if choices[i].get("power", false) and f.power != "olho" and f.ash >= f.power_cost:
+			f.ash -= f.power_cost
+			powers[i] = true
+		if choices[i].get("stake", false) and f.ash >= STAKE_COST:
+			f.ash -= STAKE_COST
+			stakes[i] = true
+			notes.append("%s subiu a aposta." % f.name)
+		var checked := {"index": choices[i]["index"], "power": powers[i]}
+		cards.append(f.hand[int(checked["index"])])
+		suits.append(choice_suit(i, checked))
+		if powers[i]:
+			notes.append("%s usou %s." % [f.name, CharacterDB.POWERS[f.power]["name"]])
+
+	var winner := -1
+	var by := "empate"
+	if CardDB.beats(suits[0], suits[1]):
+		winner = 0
+		by = "naipe"
+	elif CardDB.beats(suits[1], suits[0]):
+		winner = 1
+		by = "naipe"
+	else:
+		var ca := fighters[0].calibre(cards[0], suits[0])
+		var cb := fighters[1].calibre(cards[1], suits[1])
+		if ca != cb:
+			winner = 0 if ca > cb else 1
+			by = "calibre"
+		elif fighters[0].relics.has("ferradura") != fighters[1].relics.has("ferradura"):
+			winner = 0 if fighters[0].relics.has("ferradura") else 1
+			by = "calibre"
+			notes.append("A Ferradura Torta decidiu o empate.")
+
+	var damage := 0
+	if winner >= 0:
+		damage = _apply_hit(winner, by, cards, stakes, powers, notes)
+
+	for i in 2:
+		var f := fighters[i]
+		f.gain_ash(1)
+		f.history.append(CardDB.suit(cards[i]))
+		f.hand.remove_at(int(choices[i]["index"]))
+		f.discard.append(cards[i])
+		_refill(f)
+	round_n += 1
+
+	return {
+		"cards": cards, "suits": suits, "winner": winner, "by": by,
+		"damage": damage, "notes": notes, "stakes": stakes, "powers": powers,
+	}
+
+
+func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[bool],
+		powers: Array[bool], notes: Array[String]) -> int:
+	var loser := 1 - winner
+	var w := fighters[winner]
+	var l := fighters[loser]
+	var wc := cards[winner]
+	var lc := cards[loser]
+
+	var damage := CardDB.val(wc, "dmg") if by == "naipe" else 1
+	damage += int(stakes[0]) + int(stakes[1])
+	damage += CardDB.val(lc, "lose_extra")
+	if powers[winner] and w.power == "tiro":
+		damage += 1
+	if is_midnight():
+		damage += 1
+	damage = mini(damage, MAX_DAMAGE)
+
+	damage -= CardDB.val(lc, "lose_shield")
+	if damage > 0 and l.relics.has("dente") and not l.tooth_used:
+		l.tooth_used = true
+		damage -= 1
+		notes.append("O Dente do Enforcado segurou uma alma.")
+	if powers[loser] and l.power == "ossos":
+		damage = 0
+	damage = maxi(damage, 0)
+	l.souls = maxi(l.souls - damage, 0)
+
+	w.gain_ash(CardDB.val(wc, "win_ash"))
+	var stolen := mini(CardDB.val(wc, "win_steal"), l.ash)
+	l.gain_ash(-stolen)
+	w.gain_ash(stolen)
+	w.souls = mini(w.souls + CardDB.val(wc, "win_heal"), w.max_souls)
+	l.gain_ash(1 + CardDB.val(lc, "lose_ash"))
+
+	if l.souls == 0 and l.second_wind > 0:
+		l.souls = l.second_wind
+		l.second_wind = 0
+		notes.append("%s recarrega o tambor com almas roubadas!" % l.name)
+	return damage
+
+
+func _refill(f: Fighter) -> void:
+	while f.hand.size() < HAND_SIZE:
+		if f.draw_pile.is_empty():
+			if f.discard.is_empty():
+				return
+			f.draw_pile = f.discard.duplicate()
+			f.discard.clear()
+			_shuffle(f.draw_pile)
+		f.hand.append(f.draw_pile.pop_back())
+
+
+func _shuffle(pile: Array[String]) -> void:
+	for i in range(pile.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp := pile[i]
+		pile[i] = pile[j]
+		pile[j] = tmp

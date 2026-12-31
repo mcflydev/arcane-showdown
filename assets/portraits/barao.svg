@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 200 200">
+<defs><radialGradient id="bg" cx="100" cy="85" r="115" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a3261a"/><stop offset="1" stop-color="#0b0707"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#bg)"/>
+<path d="M14 200 L36 150 L100 136 L164 150 L186 200 Z" fill="#17090b"/><path d="M78 140 L100 200 L122 140 Z" fill="#d8cdb8"/><path d="M100 152 L80 142 L80 164 Z M100 152 L120 142 L120 164 Z" fill="#c79a3c"/>
+<path d="M66 60 Q30 54 26 10 Q44 34 78 40 Z M134 60 Q170 54 174 10 Q156 34 122 40 Z" fill="#d9c8a0"/>
+<path d="M64 58 Q100 28 136 58 L132 106 L100 146 L68 106 Z" fill="#8e2119"/><path d="M64 58 Q100 28 136 58 L118 62 L100 80 L82 62 Z" fill="#1a0808"/>
+<path d="M72 78 L96 90 L76 94 Z M128 78 L104 90 L124 94 Z" fill="#ffd447"/><circle cx="87" cy="89" r="2" fill="#000"/><circle cx="113" cy="89" r="2" fill="#000"/>
+<path d="M70 108 Q84 98 100 106 Q116 98 130 108 Q116 112 100 109 Q84 112 70 108 Z" fill="#1a0808"/>
+<path d="M80 116 Q100 132 120 116 Q100 122 80 116 Z" fill="#f3e6c4"/><path d="M94 134 L106 134 L100 160 Z" fill="#1a0808"/>
+</svg>
