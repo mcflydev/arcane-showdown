@@ -345,7 +345,7 @@ vec2 map(vec3 p) {
 	U(d, max(ell(mx(b) - vec3(1.6, -1.98, 0.0), vec3(0.75, 0.5, 0.75)), -b.y - 2.3), GOLD);
 	for (int i = 0; i < 7; i++) {
 		float x = -2.4 + float(i) * 0.8;
-		U(d, flame(p, vec3(x, -2.2, -1.7), 2.4 + 0.8 * sin(float(i) * 2.3 + 1.0), 0.5), mod(float(i), 2.0) < 0.5 ? FIRE_RED : FIRE_GOLD);
+		U(d, flame(p, vec3(x, -2.2, -1.7), 2.4 + 0.8 * sin(float(i) * 2.3 + 1.0), 0.5), FIRE_RED);
 	}
 #endif
 
@@ -699,8 +699,8 @@ vec2 map(vec3 p) {
 	U(d, sph(p - vec3(0.0, -0.5, 0.35), 0.72), FIRE_CYAN);
 	U(d, tor(p - vec3(0.0, 0.62, 0.0), 0.38, 0.1), GOLD);
 	U(d, cyl(p - vec3(0.0, 1.35, 0.0), 0.32, 0.22) - 0.05, WOOD);
-	skull(e, (p - vec3(0.0, -0.4, 0.75)) * 2.2, 0.0);
-	join(d, e, 2.2);
+	skull(e, (p - vec3(0.0, -0.45, 1.15)) * 1.9, 0.0);
+	join(d, e, 1.9);
 #elif WHO == 44
 	q = p - vec3(0.0, -0.25, 0.0);
 	q.xz = rot(q.xz, 0.3);
@@ -759,80 +759,25 @@ vec2 map(vec3 p) {
 	U(d, max(v, abs(p.z) - 0.3) * 0.8, PURPLE);
 	U(d, box(p - vec3(0.0, 0.0, 0.35), vec3(0.17, 1.0, 0.12), 0.03), CLOTH);
 	U(d, box(p - vec3(0.0, 0.35, 0.35), vec3(0.58, 0.17, 0.12), 0.03), CLOTH);
+#elif WHO == 48
+	// Tambor do revólver, visto de frente.
+	v = cyl(p.xzy, 1.92, 0.5) - 0.05;
+	for (int i = 0; i < 6; i++) {
+		float a6 = float(i) * 1.0472;
+		vec2 at6 = vec2(sin(a6), cos(a6)) * 1.12;
+		v = max(v, -(length(p.xy - at6) - 0.47));
+		vec2 fl = vec2(sin(a6 + 0.5236), cos(a6 + 0.5236)) * 2.06;
+		v = smax(v, -(length(p.xy - fl) - 0.34), 0.06);
+		U(d, length(vec2(length(p.xy - at6) - 0.5, p.z - 0.55)) - 0.055, GOLD);
+	}
+	U(d, v, STEEL);
+	U(d, cyl(p.xzy, 0.36, 0.72) - 0.03, GOLD);
+	U(d, max(abs(length(p.xy) - 0.62) - 0.02, abs(p.z) - 0.57), NIGHT);
+	U(d, box(p - vec3(0.0, 0.0, 0.7), vec3(0.24, 0.05, 0.08), 0.0), NIGHT);
+	U(d, cyl(p.xzy + vec3(0.0, 0.3, 0.0), 1.7, 0.05), HOLE);
 #elif WHO == 54
 	skull(d, p, 0.0);
 #endif
 	return d;
 }
 
-vec3 normal_at(vec3 p) {
-	vec2 e = vec2(0.004, 0.0);
-	return normalize(vec3(map(p + e.xyy).x - map(p - e.xyy).x,
-		map(p + e.yxy).x - map(p - e.yxy).x, map(p + e.yyx).x - map(p - e.yyx).x));
-}
-
-float shadow(vec3 p, vec3 l, float soft) {
-	float t = 0.06;
-	float s = 1.0;
-	for (int i = 0; i < 34; i++) {
-		vec2 m = map(p + l * t);
-		if (m.y < 20.0) {
-			s = min(s, soft * m.x / t);
-		}
-		t += clamp(m.x, 0.04, 0.3);
-		if (s < 0.02 || t > 5.0) {
-			break;
-		}
-	}
-	return clamp(s, 0.0, 1.0);
-}
-
-// Saída: R = material + contraluz, G = luz, B = profundidade.
-void fragment() {
-	vec2 s = (UV - 0.5) * vec2(2.0 * aspect, -2.0) * half_h;
-	vec3 ro = vec3(center.x, center.y - low, 10.0);
-	vec3 rd = normalize(vec3(center + s, 0.0) - ro);
-	float t = 5.0;
-	vec2 m = vec2(1.0, 0.0);
-	bool hit = false;
-	for (int i = 0; i < 170; i++) {
-		m = map(ro + rd * t);
-		if (m.x < 0.002) {
-			hit = true;
-			break;
-		}
-		t += m.x * 0.8;
-		if (t > 14.0) {
-			break;
-		}
-	}
-	if (!hit) {
-		COLOR = vec4(1.0, 0.0, 1.0, 1.0);
-	} else {
-		vec3 p = ro + rd * t;
-		vec3 n = normal_at(p);
-		vec3 key = normalize(vec3(-0.6, 0.62, 0.7));
-		vec3 back = normalize(vec3(0.92, 0.45, -0.25));
-		float facing = max(dot(n, -rd), 0.0);
-		float light = 0.0;
-		float flag = 0.0;
-		if (m.y >= 20.0) {
-			light = facing;
-		} else {
-			float lit = max(dot(n, key), 0.0) * mix(0.42, 1.0, shadow(p + n * 0.02, key, 9.0));
-			float ao = clamp(map(p + n * 0.22).x / 0.22, 0.0, 1.0) * 0.6 + 0.4 * clamp(map(p + n * 0.6).x / 0.6, 0.0, 1.0);
-			light = 0.1 + 0.16 * max(dot(n, normalize(vec3(-0.25, -0.1, 1.0))), 0.0) + 0.68 * lit + 0.2 * ao * (0.5 + 0.5 * n.y) + 0.07 * ao;
-			float gloss = pow(max(dot(reflect(rd, n), key), 0.0), m.y == STEEL || m.y == GOLD ? 14.0 : 24.0);
-			light += gloss * (m.y == STEEL || m.y == GOLD ? 0.75 : 0.18) * step(0.05, lit);
-			light *= 0.55 + 0.45 * ao;
-			light += (noise3(p * 7.0) - 0.5) * 0.13 + (noise3(p * 19.0) - 0.5) * 0.08;
-			light *= mix(0.72, 1.0, smoothstep(-2.9, -1.2, p.y - center.y + 0.25));
-			if (dot(n, back) > 0.6 && facing < 0.42 && shadow(p + n * 0.03, back, 20.0) > 0.4) {
-				flag = 1.0;
-			} else if (dot(n, vec3(-0.95, 0.1, -0.3)) > 0.62 && facing < 0.5) {
-				flag = 2.0;
-			}
-		}
-		COLOR = vec4((m.y + flag * 32.0) / 255.0, clamp(light, 0.0, 1.0), clamp((t - 5.0) / 9.0, 0.0, 0.99), 1.0);
-	}
-}

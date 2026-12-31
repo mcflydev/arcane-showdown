@@ -41,9 +41,9 @@ const STARTER: Array[String] = [
 
 static func suit_color(suit: int) -> Color:
 	match suit:
-		CHUMBO: return Color("d9893b")
-		PRAGA: return Color("86b84a")
-		_: return Color("a08bd6")
+		CHUMBO: return Color("cba673")
+		PRAGA: return Color("cf5f77")
+		_: return Color("a488ea")
 
 
 static func val(id: String, key: String) -> int:

@@ -6,7 +6,7 @@ signal finished(won: bool, souls: int)
 
 const PLAYER := 0
 const RIVAL := 1
-const HIT_COLOR := Color("ff7a5c")
+const HIT_COLOR := UIKit.BLOOD
 
 var duel: Duel
 var hero_id := ""
@@ -63,73 +63,75 @@ func _ready() -> void:
 	for i in 2:
 		cylinders[i].set_souls(duel.fighters[i].souls, false)
 	_begin_round()
-	_say("“%s”" % CharacterDB.ENEMIES[enemy_id]["line"], UIKit.EMBER, 1)
+	_say("“%s”" % CharacterDB.ENEMIES[enemy_id]["line"], UIKit.BRASS, UIKit.NOTE)
 
 
 func _build() -> void:
 	var hero: Dictionary = CharacterDB.HEROES[hero_id]
 	var enemy: Dictionary = CharacterDB.ENEMIES[enemy_id]
-	_dock(_identity(hero_id, str(hero["name"])), Vector2(0, 1), Vector2(8, -6))
-	_dock(_identity(enemy_id, str(enemy["name"])), Vector2(0, 0), Vector2(8, 6))
+	_dock(_identity(hero_id, str(hero["name"])), Vector2(0, 1), Vector2(20, -14))
+	_dock(_identity(enemy_id, str(enemy["name"])), Vector2(0, 0), Vector2(20, 14))
 
 	rival_box = HBoxContainer.new()
-	rival_box.add_theme_constant_override("separation", 5)
-	_dock(rival_box, Vector2(0.5, 0), Vector2(0, 8))
+	rival_box.add_theme_constant_override("separation", 10)
+	_dock(rival_box, Vector2(0.5, 0), Vector2(0, 22))
 
-	var info := UIKit.panel(132)
+	var info := UIKit.plate(260)
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 3)
 	info.add_child(lines)
-	round_label = UIKit.label("")
-	clock_label = UIKit.label("", 1, UIKit.EMBER, 114)
+	round_label = UIKit.label("", UIKit.TITLE)
+	clock_label = UIKit.label("", UIKit.BODY, UIKit.BRASS, 220)
 	lines.add_child(round_label)
 	lines.add_child(clock_label)
-	lines.add_child(UIKit.label(str(enemy["hint"]), 1, UIKit.MUTED, 114))
-	_dock(info, Vector2(1, 0), Vector2(-8, 8))
+	lines.add_child(UIKit.label(str(enemy["hint"]), UIKit.NOTE, UIKit.MUTED, 220))
+	_dock(info, Vector2(1, 0), Vector2(-20, 14))
 
 	# Mesa: carta do jogador, fala da rodada, carta do rival.
 	var mid := HBoxContainer.new()
-	mid.add_theme_constant_override("separation", 12)
+	mid.add_theme_constant_override("separation", 22)
 	for i in 2:
 		var slot := CenterContainer.new()
-		slot.custom_minimum_size = CardView.CARD_SIZE + Vector2(4, 4)
+		slot.custom_minimum_size = CardView.CARD_SIZE + Vector2(8, 8)
 		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slots.append(slot)
-	var plate := UIKit.panel(236)
-	plate.custom_minimum_size.y = 92
+	var plate := UIKit.panel(440)
+	plate.custom_minimum_size.y = 190
 	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var middle := VBoxContainer.new()
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.add_theme_constant_override("separation", 3)
 	plate.add_child(middle)
-	headline = UIKit.label("", 2, UIKit.BONE, 218)
-	detail = UIKit.label("", 1, UIKit.BONE, 218)
+	headline = UIKit.label("", UIKit.TITLE, UIKit.BONE, 380)
+	detail = UIKit.label("", UIKit.BODY, UIKit.BONE, 380)
 	middle.add_child(headline)
 	middle.add_child(detail)
 	mid.add_child(slots[PLAYER])
 	mid.add_child(plate)
 	mid.add_child(slots[RIVAL])
-	_dock(mid, Vector2(0.5, 0.5), Vector2(0, -30))
+	_dock(mid, Vector2(0.5, 0.5), Vector2(0, -54))
 
 	hand_box = HBoxContainer.new()
-	hand_box.add_theme_constant_override("separation", 6)
-	_dock(hand_box, Vector2(0.5, 1), Vector2(0, -8))
+	hand_box.add_theme_constant_override("separation", 12)
+	_dock(hand_box, Vector2(0.5, 1), Vector2(0, -20))
 
 	var actions := VBoxContainer.new()
-	actions.add_theme_constant_override("separation", 2)
+	actions.add_theme_constant_override("separation", 3)
+	var tray := UIKit.plate(280)
+	tray.add_child(actions)
 	var power: Dictionary = CharacterDB.POWERS[hero["power"]]
-	power_button = UIKit.button("%s (%d)" % [power["name"], power["cost"]], _on_power, 144)
+	power_button = UIKit.button("%s (%d)" % [power["name"], power["cost"]], _on_power, 240)
 	power_button.toggle_mode = hero["power"] != "olho"
 	actions.add_child(power_button)
-	actions.add_child(UIKit.label(str(power["text"]), 1, UIKit.BONE, 144))
-	stake_button = UIKit.button("Subir a Aposta (%d)" % Duel.STAKE_COST, _update_hint, 144)
+	actions.add_child(UIKit.label(str(power["text"]), UIKit.NOTE, UIKit.BONE, 240))
+	stake_button = UIKit.button("Subir a Aposta (%d)" % Duel.STAKE_COST, _update_hint, 240)
 	stake_button.toggle_mode = true
 	actions.add_child(stake_button)
-	actions.add_child(UIKit.label("+1 alma para quem perder.", 1, UIKit.BONE, 144))
-	draw_button = UIKit.button("SACAR!", _on_draw, 144)
-	draw_button.add_theme_font_size_override("font_size", PixelFont.SIZE * 2)
+	actions.add_child(UIKit.label("+1 alma para quem perder.", UIKit.NOTE, UIKit.BONE, 240))
+	draw_button = UIKit.button("SACAR!", _on_draw, 240)
+	draw_button.add_theme_font_size_override("font_size", 38)
 	actions.add_child(draw_button)
-	_dock(actions, Vector2(1, 1), Vector2(-8, -8))
+	_dock(tray, Vector2(1, 1), Vector2(-20, -14))
 
 
 ## Prende um bloco a um ponto da tela (0 a 1 em cada eixo) e o deixa crescer para dentro.
@@ -151,23 +153,26 @@ func _dock(node: Control, at: Vector2, offset: Vector2) -> void:
 
 func _identity(id: String, title: String) -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 1)
+	box.add_theme_constant_override("separation", 0)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", 4)
 	box.add_child(row)
-	var pic := UIKit.portrait(id)
+	var pic := UIKit.portrait(id, 158)
 	portraits.push_back(pic)
 	row.add_child(pic)
 	var cyl := SoulCylinder.new()
 	cylinders.push_back(cyl)
 	row.add_child(cyl)
-	var plate := UIKit.panel(0)
-	plate.custom_minimum_size.x = 104
+	var plate := UIKit.plate(0)
+	plate.custom_minimum_size.x = 210
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 1)
 	plate.add_child(lines)
-	lines.add_child(UIKit.label(title))
+	var name_label := UIKit.label(title, UIKit.TITLE)
+	name_label.add_theme_font_size_override("font_size", 28)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lines.add_child(name_label)
 	var ash := AshPips.new()
 	ashes.push_back(ash)
 	lines.add_child(ash)
@@ -205,7 +210,7 @@ func _begin_round() -> void:
 		suits.append(CardDB.suit(id))
 	suits.sort()
 	for s in suits:
-		var back := CardFace.new(CardArt.mini(s))
+		var back := CardFace.new(CardArt.mini(s), CardArt.MINI)
 		back.lively = false
 		rival_box.add_child(back)
 	for slot in slots:
@@ -227,30 +232,22 @@ func _begin_round() -> void:
 ## As cartas chegam à mão uma a uma.
 func _deal_in(face: CardFace, order: int) -> void:
 	face.modulate.a = 0.0
-	face.art.position.y += 60.0
+	face.art.position.y += 120.0
 	var tw := create_tween()
 	tw.tween_interval(order * 0.06)
 	tw.tween_property(face, "modulate:a", 1.0, 0.1)
-	tw.parallel().tween_property(face.art, "position:y", float(-CardArt.PAD), 0.3) \
+	tw.parallel().tween_property(face.art, "position:y", -CardFace.PAD, 0.3) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Marca na mesa onde a sua carta vai cair.
 func _empty_slot() -> Control:
-	var mark := NinePatchRect.new()
-	mark.texture = preload("res://assets/art/ui/focus.png")
-	for side in 4:
-		mark.set_patch_margin(side, 7)
-	mark.custom_minimum_size = CardView.CARD_SIZE
-	mark.modulate.a = 0.55
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return mark
+	return UIKit.image("ui/vaga.png", CardView.CARD_SIZE)
 
 
-func _say(text: String, color := UIKit.BONE, big := 2) -> void:
+func _say(text: String, color := UIKit.BONE, level := UIKit.TITLE) -> void:
 	headline.text = text
-	headline.add_theme_font_size_override("font_size", PixelFont.SIZE * big)
-	headline.add_theme_color_override("font_color", color)
+	UIKit.style(headline, level, color)
 
 
 func _refresh_status() -> void:
@@ -310,7 +307,7 @@ func _update_hint() -> void:
 	var shown := peek if peek >= 0 else selected
 	if shown >= 0:
 		var id := cards[shown].id
-		_say(CardDB.title(id), CardDB.suit_color(CardDB.suit(id)).lightened(0.3))
+		_say(CardDB.title(id), CardDB.suit_color(CardDB.suit(id)).lightened(0.15))
 		var s := CardDB.suit(id)
 		if me.power == "pacto" and power_button.button_pressed:
 			s = CardDB.counter_of(s)
@@ -378,8 +375,8 @@ func _play_result(r: Dictionary) -> void:
 	for i in 2:
 		var dir := 1.0 if i == PLAYER else -1.0
 		var tw := faces[i].create_tween()
-		tw.tween_property(faces[i], "position:x", home.x - dir * 14, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(faces[i], "position:x", home.x + dir * 30, 0.07).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(faces[i], "position:x", home.x - dir * 26, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(faces[i], "position:x", home.x + dir * 58, 0.07).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await _pause(0.25)
 	_impact(r, faces, home)
 	await _pause(0.12)
@@ -390,7 +387,7 @@ func _play_result(r: Dictionary) -> void:
 		await _pause(1.0)
 		Sfx.play("reload")
 		cylinders[RIVAL].set_souls(refill)
-		_shake(3.5)
+		_shake(6.0)
 	await _pause(1.8)
 
 	if duel.is_over():
@@ -410,7 +407,7 @@ func _impact(r: Dictionary, faces: Array[CardFace], home: Vector2) -> void:
 		var a: Vector2 = center.call(0)
 		var b: Vector2 = center.call(1)
 		fx.clash((a + b) / 2)
-		_shake(3.0)
+		_shake(5.0)
 		for v in faces:
 			v.create_tween().tween_property(v, "position", home, 0.35) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -420,17 +417,17 @@ func _impact(r: Dictionary, faces: Array[CardFace], home: Vector2) -> void:
 	var suit: int = r["suits"][winner]
 	Sfx.play(Sfx.SUIT_HITS[suit], 1.5 * damage)
 	var away := 1.0 if loser == RIVAL else -1.0
-	var rest := home + Vector2(away * 12, 5)
+	var rest := home + Vector2(away * 22, 9)
 	# Mira onde a carta atingida vai parar, para os furos ficarem nela.
 	var target := slots[loser].global_position - global_position + rest + CardView.CARD_SIZE / 2
 	fx.strike(suit, center.call(winner), target, damage)
 	if damage == 0:
 		Sfx.play("clash", -4.0)
-	_shake(2.0 + 2.5 * damage)
+	_shake(3.0 + 4.0 * damage)
 	faces[winner].create_tween().tween_property(faces[winner], "position", home, 0.3) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var hit := faces[loser]
-	hit.modulate = Color(2.4, 2.0, 1.8)
+	hit.modulate = Color(1.9, 1.7, 1.6)
 	var tw := hit.create_tween().set_parallel()
 	tw.tween_property(hit, "position", rest, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(hit, "rotation", away * (0.06 + 0.04 * damage), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -446,7 +443,7 @@ func _show_verdict(r: Dictionary) -> void:
 		lines.append("As balas se encontram no ar. Ninguém perde almas.")
 	else:
 		_say("Você venceu!" if winner == PLAYER else "O rival venceu!",
-			UIKit.WIN if winner == PLAYER else HIT_COLOR)
+			UIKit.SOUL if winner == PLAYER else HIT_COLOR)
 		var why := "%s vence %s." % [CardDB.SUIT_NAMES[suits[winner]], CardDB.SUIT_NAMES[suits[1 - winner]]]
 		if r["by"] == "calibre":
 			why = "Mesmo naipe: o calibre decidiu."
@@ -454,7 +451,7 @@ func _show_verdict(r: Dictionary) -> void:
 	lines.append_array(r["notes"])
 	detail.text = "\n".join(lines)
 	headline.pivot_offset = headline.size / 2
-	headline.scale = Vector2(1.5, 1.5)
+	headline.scale = Vector2(1.35, 1.35)
 	headline.create_tween().tween_property(headline, "scale", Vector2.ONE, 0.22) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -477,7 +474,7 @@ func _take_souls(r: Dictionary) -> int:
 		Sfx.play("soul")
 		cyl.set_souls(before - lost)
 		var flash := portraits[i]
-		flash.modulate = Color(3.0, 0.5, 0.4)
+		flash.modulate = Color(2.0, 0.45, 0.5)
 		flash.create_tween().tween_property(flash, "modulate", Color.WHITE, 0.7)
 		if after > before - lost:
 			refill = after
@@ -488,7 +485,7 @@ func _take_souls(r: Dictionary) -> int:
 func _finish() -> void:
 	var won := duel.fighters[RIVAL].souls <= 0
 	Sfx.play("bell")
-	_say("Tambor vazio", UIKit.WIN if won else HIT_COLOR)
+	_say("Tambor vazio", UIKit.SOUL if won else HIT_COLOR)
 	detail.text = "%s caiu." % duel.fighters[RIVAL if won else PLAYER].name
 	var dead := portraits[RIVAL if won else PLAYER]
 	dead.create_tween().tween_property(dead, "modulate", Color(0.18, 0.12, 0.12), 0.8)

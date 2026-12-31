@@ -1,0 +1,349 @@
+extends SceneTree
+## Produz as ilustrações do jogo: esculpe em 3D (sculpt_*.txt) e passa a tinta (ink.gdshader).
+## Precisa de placa de vídeo, então roda sem --headless:
+## godot --path . --script res://tools/paint_art.gd [-- só estes ids]
+
+const ART := "res://assets/art/"
+const TILE := 512
+const VIOLET := Color("7a52d6")
+const CYAN := Color("6fa9a6")
+const WINE := Color("9a3346")
+const BRASS := Color("a5814f")
+
+## número da escultura, luz de contorno, névoa, lua (x, y, raio), runas
+const PORTRAITS := {
+	"elfo": [2, CYAN, Color("4d5c66"), Vector3(-0.62, -0.42, 0.13), Vector4(0.14, 0.16, 0.13, 0.1)],
+	"esqueleto": [3, CYAN, Color("5a5468"), Vector3(0.62, -0.38, 0.15), Vector4(0.12, -0.30, 0.10, 0.15)],
+	"bruxo": [4, VIOLET, Color("62486f"), Vector3(-0.60, -0.45, 0.12), Vector4(-0.50, 0.66, 0.13, 0.0)],
+	"coveiro": [5, BRASS, Color("5f5560"), Vector3(-0.62, -0.36, 0.13), Vector4(0.08, 0.22, 0.09, 0.0)],
+	"bandoleiro": [6, WINE, Color("6a4a55"), Vector3(0.60, -0.42, 0.15), Vector4(-0.55, 0.66, 0.11, 0.2)],
+	"viuva": [7, VIOLET, Color("5e4a6c"), Vector3(0.64, -0.40, 0.14), Vector4(0, 0, 0, 0)],
+	"oco": [8, CYAN, Color("4c5a5e"), Vector3(-0.66, -0.30, 0.12), Vector4(0.02, -0.30, 0.10, 0.05)],
+	"xerife": [9, WINE, Color("5c5564"), Vector3(0.62, -0.42, 0.15), Vector4(0, 0, 0, 0)],
+	"madre": [10, WINE, Color("66475a"), Vector3(0.0, -0.45, 0.30), Vector4(-0.42, 0.62, 0.14, 0.1)],
+	"carrasco": [11, WINE, Color("5d5260"), Vector3(-0.62, -0.38, 0.14), Vector4(0.06, -0.26, 0.08, 0.0)],
+	"barao": [12, WINE, Color("74414f"), Vector3(0.0, -0.40, 0.34), Vector4(-0.52, 0.64, 0.12, 0.0)],
+}
+const SUIT_INKS: Array[Color] = [Color("8a6432"), Color("8c2438"), Color("553590")]
+const CARDS := {
+	"revolver": [21, 0], "prata": [22, 0], "espingarda": [23, 0], "costas": [24, 0], "rifle": [25, 0], "ultima": [26, 0],
+	"olhado": [27, 1], "febre": [28, 1], "sangue": [29, 1], "sanguessuga": [30, 1], "coro": [31, 1], "contrato": [32, 1],
+	"poncho": [33, 2], "caixao": [34, 2], "viuva": [35, 2], "veu": [36, 2], "rosario": [37, 2], "cova": [38, 2],
+}
+const CARD := Vector2i(288, 400)
+## nome: [peça em trim.gdshader, tamanho, tinta]
+const TRIMS := {
+	"painel": [0, Vector2i(192, 192)], "tarja": [13, Vector2i(160, 96)], "jornal": [6, Vector2i(420, 300)],
+	"botao": [1, Vector2i(360, 56)], "botao_aceso": [2, Vector2i(360, 56)],
+	"botao_preso": [3, Vector2i(360, 56)], "botao_apagado": [4, Vector2i(360, 56)],
+	"foco": [5, Vector2i(200, 60)], "vaga": [10, Vector2i(288, 400)], "traco": [12, Vector2i(512, 18)],
+	"verso": [8, Vector2i(288, 400), Color("5b3f7a")], "fumaca": [14, Vector2i(128, 128)],
+	"mini_chumbo": [9, Vector2i(92, 128), Color("94734a")], "mini_praga": [9, Vector2i(92, 128), Color("8f2b40")],
+	"mini_sudario": [9, Vector2i(92, 128), Color("5c4390")],
+}
+const STAMPS := {"chumbo": 20, "praga": 21, "sudario": 22, "caveira": 23, "cinza": 24, "fogueira": 25, "mira": 26, "astro": 27}
+const RELICS := {"dado": 41, "ferradura": 42, "frasco": 43, "dente": 44, "estrela": 45, "vela": 46, "mortalha": 47}
+
+## número, névoa, lua (x, y, raio), direção da luz
+const SCENES := {
+	"rua": [61, Color("77596f"), Vector3(-0.30, -0.42, 0.20), Vector3(-0.35, 0.75, 0.45)],
+	"cemiterio": [62, Color("5c5d74"), Vector3(0.55, -0.55, 0.17), Vector3(0.5, 0.8, 0.4)],
+	"mina": [63, Color("40565c"), Vector3(0, 0, 0), Vector3(-0.5, 0.7, 0.6), 0.75, Vector4(-0.45, -0.25, 1.1, 0.7)],
+	"floresta": [64, Color("4f6168"), Vector3(-0.45, -0.50, 0.16), Vector3(-0.5, 0.8, 0.3)],
+	"fogueira": [65, Color("5b5064"), Vector3(0.80, -0.62, 0.13), Vector3(0.35, 0.45, 0.65), 0.3, Vector4(0.0, 0.42, 0.9, 1.0)],
+	"igreja": [66, Color("574569"), Vector3(0, 0, 0), Vector3(0.1, 0.8, 0.5), 0.7, Vector4(-1.1, 0.45, 0.8, 0.9)],
+	"forca": [67, Color("7a5566"), Vector3(0.05, -0.30, 0.30), Vector3(-0.5, 0.7, 0.5)],
+	"saloon": [68, Color("4d3c50"), Vector3(0, 0, 0), Vector3(0.1, 0.8, 0.55), 0.55, Vector4(0.0, -0.1, 1.0, 0.9)],
+	"mesa": [69, Color("5b4a5c"), Vector3(0, 0, 0), Vector3(-0.5, 0.75, -0.25)],
+	"mercador": [70, Color("6f5670"), Vector3(-0.55, -0.45, 0.17), Vector3(-0.4, 0.7, 0.6), 0.3, Vector4(0.0, 0.1, 0.8, 0.8)],
+}
+
+var view := SubViewport.new()
+var rect := ColorRect.new()
+var only: PackedStringArray
+var ink: Shader
+var parts := {}
+
+
+func _initialize() -> void:
+	only = OS.get_cmdline_user_args()
+	ink = load("res://tools/ink.gdshader")
+	for id: String in ["lib", "figures", "scenes", "out"]:
+		parts[id] = FileAccess.get_file_as_string("res://tools/sculpt_%s.txt" % id)
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	view.transparent_bg = true
+	view.add_child(rect)
+	root.add_child(view)
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	for id: String in ["pistoleiro"] + PORTRAITS.keys():
+		if _wanted(id) and _original(id):
+			continue
+		if _wanted(id):
+			var spec: Array = PORTRAITS[id]
+			var img := await _figure(spec[0], Vector2i(1280, 1280), 2.75, Vector2(0.0, -0.13), 1.2,
+				{"mode": 0, "accent": spec[1], "fog": spec[2], "moon": spec[3], "rune_a": spec[4], "seed": float(spec[0])},
+				{"key_dir": Vector3(-0.95, 0.5, 0.42), "shade_floor": 0.22, "fill": 0.10})
+			_save(img, "portraits/" + id, Vector2i(640, 640))
+	if _wanted("ui"):
+		await _trims()
+	for id: String in CARDS:
+		if _wanted("c_" + id):
+			var img := await _figure(CARDS[id][0], Vector2i(832, 992), 2.75, Vector2.ZERO, 0.6,
+				{"mode": 1, "accent": SUIT_INKS[CARDS[id][1]], "seed": float(CARDS[id][0])})
+			img.resize(472, 562, Image.INTERPOLATE_LANCZOS)
+			for bonus in 2:
+				_save(await _card(id, bonus, ImageTexture.create_from_image(img)), "cards/%s_%d" % [id, bonus], CARD)
+	for id: String in RELICS:
+		if _wanted("r_" + id):
+			var img := await _figure(RELICS[id], Vector2i(640, 640), 2.15, Vector2.ZERO, -1.0,
+				{"mode": 2, "accent": VIOLET, "seed": float(RELICS[id])})
+			_save(img, "icons/" + id, Vector2i(160, 160))
+	if _wanted("r_tambor"):
+		var drum := await _figure(48, Vector2i(1024, 1024), 2.15, Vector2.ZERO, 0.0, {"mode": 2, "accent": Color("4a4450"), "seed": 5.0})
+		_save(drum, "ui/tambor", Vector2i(320, 320))
+	for id: String in SCENES:
+		if _wanted("s_" + id):
+			await _scene(id)
+	print("Arte pronta.")
+	quit()
+
+
+func _wanted(id: String) -> bool:
+	return only.is_empty() or only.has(id)
+
+
+func _save(img: Image, path: String, to: Vector2i) -> void:
+	img.fix_alpha_edges()
+	img.resize(to.x, to.y, Image.INTERPOLATE_LANCZOS)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ART + path).get_base_dir())
+	img.save_webp(ART + path + ".webp", true, 0.94)
+
+
+func _figure(who: int, size: Vector2i, half: float, center: Vector2, low: float, look: Dictionary, light := {}) -> Image:
+	var code: String = (parts["lib"] + parts["figures"] + parts["out"]).replace("//DEFINE", "#define WHO %d" % who)
+	var maps := await _sculpt(code, size, ({"half_h": half, "center": center, "low": low} as Dictionary).merged(light))
+	return await _ink(maps, size, look)
+
+
+## Retrato vindo de uma ilustração pronta, tools/original/<id>.webp, .png ou .jpg:
+## quadrada, com aro redondo e fundo preto. O preto fora do aro vira transparência.
+func _original(id: String) -> bool:
+	var path := ""
+	for ext: String in ["webp", "png", "jpg"]:
+		if FileAccess.file_exists("res://tools/original/%s.%s" % [id, ext]):
+			path = ProjectSettings.globalize_path("res://tools/original/%s.%s" % [id, ext])
+	if path == "":
+		return false
+	var img := Image.load_from_file(path)
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(1254, 1254, Image.INTERPOLATE_LANCZOS)
+	var soft := img.duplicate() as Image
+	soft.resize(78, 78, Image.INTERPOLATE_LANCZOS)
+	soft.resize(img.get_width(), img.get_height(), Image.INTERPOLATE_CUBIC)
+	for y in img.get_height():
+		for x in img.get_width():
+			if Vector2(x - 625, y - 629).length() < 586.0:
+				continue
+			var c := img.get_pixel(x, y)
+			var s := soft.get_pixel(x, y)
+			c.a = maxf(smoothstep(0.05, 0.20, maxf(c.r, maxf(c.g, c.b))), 0.9 * smoothstep(0.035, 0.12, maxf(s.r, maxf(s.g, s.b))))
+			img.set_pixel(x, y, c)
+	_save(img, "portraits/" + id, Vector2i(640, 640))
+	if id == "pistoleiro":
+		img.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+		img.save_png(ART + "icon.png")
+	return true
+
+
+## Peças da interface, carimbos e letreiro.
+func _trims() -> void:
+	for id: String in STAMPS:
+		_save(await _trim(STAMPS[id], Vector2i(256, 256), {"seed": float(STAMPS[id])}), "icons/" + id, Vector2i(128, 128))
+	for id: String in TRIMS:
+		var spec: Array = TRIMS[id]
+		var look := {"seed": float(spec[0]) + 2.0}
+		if spec.size() > 2:
+			look["tint"] = spec[2]
+		var img := await _trim(spec[0], spec[1], look)
+		if id.begins_with("mini_"):
+			var stamp := await _trim(STAMPS[id.trim_prefix("mini_")], Vector2i(128, 128), {"seed": 3.0})
+			stamp.resize(36, 36, Image.INTERPOLATE_LANCZOS)
+			_tint(stamp, Color("c9b48f"))
+			img.blend_rect(stamp, Rect2i(0, 0, 36, 36), Vector2i(28, 46))
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ART + "ui"))
+		img.save_png(ART + "ui/%s.png" % id)
+	var type := Control.new()
+	_write(type, "Arcane", 250, Rect2(10, -12, 1080, 280), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	_write(type, "Showdown", 250, Rect2(90, 178, 1080, 280), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	var words := await _stage(type, Vector2i(1100, 470))
+	var logo := await _trim(40, Vector2i(1100, 470), {"art": ImageTexture.create_from_image(words), "seed": 4.0})
+	_save(logo, "ui/letreiro", Vector2i(1100, 470))
+
+
+func _tint(img: Image, color: Color) -> void:
+	for y in img.get_height():
+		for x in img.get_width():
+			img.set_pixel(x, y, Color(color, img.get_pixel(x, y).a))
+
+
+func _trim(kind: int, size: Vector2i, look: Dictionary) -> Image:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://tools/trim.gdshader")
+	mat.set_shader_parameter("kind", kind)
+	mat.set_shader_parameter("size", Vector2(size))
+	for key: String in look:
+		mat.set_shader_parameter(key, look[key])
+	rect.material = mat
+	var img := await _shoot(size)
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+## Fotografa uma composição de nós comuns.
+func _stage(node: Control, size: Vector2i) -> Image:
+	rect.visible = false
+	view.add_child(node)
+	var img := await _shoot(size)
+	img.convert(Image.FORMAT_RGBA8)
+	view.remove_child(node)
+	node.free()
+	rect.visible = true
+	return img
+
+
+func _write(into: Control, text: String, size: int, box: Rect2, color: Color, side := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	var font := FontFile.new()
+	font.load_dynamic_font("res://assets/fonts/PirataOne-Regular.ttf")
+	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > box.size.x:
+		size -= 1
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = side
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.position = box.position
+	l.size = box.size
+	into.add_child(l)
+
+
+func _place(into: Control, img: Image, box: Rect2, color := Color.WHITE) -> void:
+	var t := TextureRect.new()
+	img.generate_mipmaps()
+	t.texture = ImageTexture.create_from_image(img)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.position = box.position
+	t.size = box.size
+	t.modulate = color
+	into.add_child(t)
+
+
+## Carta pronta: papel, gravura, calibre, naipe, nome e caveiras de dano.
+func _card(id: String, bonus: int, art: Texture2D) -> Image:
+	var suit: int = CARDS[id][1]
+	var suit_id: String = ["chumbo", "praga", "sudario"][suit]
+	var ink_color := SUIT_INKS[suit].darkened(0.25)
+	var dark := Color("16110f")
+	var paper := await _trim(7, CARD, {"seed": float(CARDS[id][0])})
+	var badge := await _trim(11, Vector2i(64, 64), {"seed": 2.0})
+	var stamp := await _trim(STAMPS[suit_id], Vector2i(128, 128), {"seed": 3.0})
+	var skull := await _trim(STAMPS["caveira"], Vector2i(128, 128), {"seed": 3.0})
+	var page := Control.new()
+	_place(page, paper, Rect2(Vector2.ZERO, CARD))
+	var border := ColorRect.new()
+	border.color = dark
+	border.position = Vector2(27, 27)
+	border.size = Vector2(234, 278)
+	page.add_child(border)
+	_place(page, art.get_image(), Rect2(29, 29, 230, 274))
+	_place(page, badge, Rect2(8, 8, 64, 64))
+	_place(page, badge.duplicate() as Image, Rect2(216, 8, 64, 64))
+	_place(page, stamp, Rect2(230, 22, 36, 36), ink_color)
+	_write(page, str(CardDB.val(id, "cal") + bonus), 46, Rect2(8, 7, 64, 64), Color("8c2438") if bonus > 0 else dark)
+	_write(page, CardDB.title(id), 30, Rect2(24, 308, 240, 36), dark)
+	var dmg := CardDB.val(id, "dmg")
+	for i in dmg:
+		_place(page, skull.duplicate() as Image, Rect2(144 - dmg * 17 + i * 34 + 3, 345, 28, 28), Color("7a1c30"))
+	return await _stage(page, CARD)
+
+
+## Cenário: a pintura e um mapa com profundidade (R) e luzes acesas (G).
+func _scene(id: String) -> void:
+	var spec: Array = SCENES[id]
+	var size := Vector2i(2560, 1440)
+	var code: String = (parts["lib"] + parts["scenes"] + parts["out"]).replace("//DEFINE", "#define WHO %d" % spec[0])
+	var maps := await _sculpt(code, size, {"key_dir": spec[3], "shade_floor": spec[4] if spec.size() > 4 else 0.18})
+	var img := await _ink(maps, size, {"mode": 4 if id == "mesa" else 3, "accent": VIOLET, "fog": spec[1],
+		"moon": spec[2], "seed": float(spec[0]), "lamp": spec[5] if spec.size() > 5 else Vector4.ZERO})
+	if id == "mesa":
+		_save(img, "scene/mesa", Vector2i(1920, 1080))
+		return
+	img.resize(1920, 1080, Image.INTERPOLATE_LANCZOS)
+	img.convert(Image.FORMAT_RGB8)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ART + "scene"))
+	img.save_webp(ART + "scene/%s.webp" % id, true, 0.93)
+	var map := maps[0].get_image()
+	map.resize(640, 360, Image.INTERPOLATE_NEAREST)
+	for y in 360:
+		for x in 640:
+			var c := map.get_pixel(x, y)
+			var fire := c.r8 >= 20 and c.r8 < 25
+			map.set_pixel(x, y, Color(c.b, 1.0 if fire else 0.0, 0.0))
+	map.resize(160, 90, Image.INTERPOLATE_LANCZOS)
+	map.resize(480, 270, Image.INTERPOLATE_CUBIC)
+	map.save_png(ART + "scene/%s_mapa.png" % id)
+
+
+## Escultura em ladrilhos, para não prender a placa de vídeo num quadro só.
+func _sculpt(code: String, size: Vector2i, values: Dictionary) -> Array[ImageTexture]:
+	var sh := Shader.new()
+	sh.code = code
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	for key: String in values:
+		mat.set_shader_parameter(key, values[key])
+	mat.set_shader_parameter("aspect", float(size.x) / size.y)
+	rect.material = mat
+	var out: Array[ImageTexture] = []
+	for layer in 2:
+		mat.set_shader_parameter("layer", layer)
+		var whole := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGB8)
+		for y in range(0, size.y, TILE):
+			for x in range(0, size.x, TILE):
+				var part := Vector2i(mini(TILE, size.x - x), mini(TILE, size.y - y))
+				mat.set_shader_parameter("tile", Vector4(float(x) / size.x, float(y) / size.y,
+					float(part.x) / size.x, float(part.y) / size.y))
+				var shot := await _shoot(part)
+				shot.convert(Image.FORMAT_RGB8)
+				whole.blit_rect(shot, Rect2i(Vector2i.ZERO, part), Vector2i(x, y))
+		out.append(ImageTexture.create_from_image(whole))
+	return out
+
+
+func _ink(maps: Array[ImageTexture], size: Vector2i, look: Dictionary) -> Image:
+	var mat := ShaderMaterial.new()
+	mat.shader = ink
+	mat.set_shader_parameter("ga", maps[0])
+	mat.set_shader_parameter("gb", maps[1])
+	mat.set_shader_parameter("size", Vector2(size))
+	for key: String in look:
+		mat.set_shader_parameter(key, look[key])
+	rect.material = mat
+	var img := await _shoot(size)
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+func _shoot(size: Vector2i) -> Image:
+	view.size = size
+	rect.size = size
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return view.get_texture().get_image()

@@ -99,7 +99,7 @@ func _screen_name() -> String:
 	var texts: Array[String] = []
 	_texts(main.screen, texts)
 	var all := " ".join(texts)
-	for pair: Array in [["O BARÃO CAIU", "vitoria"], ["VIROU MUNIÇÃO", "derrota"], ["ainda está quente", "recompensa"],
+	for pair: Array in [["O Barão caiu", "vitoria"], ["virou munição", "derrota"], ["ainda está quente", "recompensa"],
 			["Seu baralho", "baralho"], ["vai para o fogo", "queimar"], ["Dormir:", "fogueira"],
 			["Ouro não grita", "mercador"], ["Negócio fechado", "reliquia"], ["Escolha uma carta", "compra"]]:
 		if all.contains(pair[0]):
@@ -131,7 +131,7 @@ func _shot(name: String) -> void:
 	shots[name] = true
 	var speed := Engine.time_scale
 	Engine.time_scale = 1.0
-	await _wait(0.35)
+	await _wait(0.75)
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw

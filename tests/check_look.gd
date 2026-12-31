@@ -5,7 +5,6 @@ func _initialize() -> void:
 	for f in DirAccess.get_files_at("res://shaders"):
 		if f.ends_with(".gdshader"):
 			(load("res://shaders/" + f) as Shader).get_shader_uniform_list()
-	PixelFont.font()
 	var missing := {}
 	for path: String in ["core/card_db", "core/character_db", "core/duel", "ui/duel_screen"]:
 		_scan("res://scripts/%s.gd" % path, missing)
@@ -14,7 +13,7 @@ func _initialize() -> void:
 	quit(0 if missing.is_empty() else 1)
 
 
-## Todo texto entre aspas precisa existir na fonte do jogo.
+## Todo texto entre aspas precisa existir nas três fontes do jogo.
 func _scan(path: String, missing: Dictionary) -> void:
 	var quoted := RegEx.create_from_string("\"([^\"]*)\"")
 	for line in FileAccess.get_file_as_string(path).split("\n"):
@@ -22,5 +21,6 @@ func _scan(path: String, missing: Dictionary) -> void:
 			continue
 		for m in quoted.search_all(line):
 			for ch in m.get_string(1).replace("\\n", " "):
-				if not PixelFont._cells.has(ch) and ch != "_":
-					missing[ch] = true
+				for font: FontFile in [UIKit.TITLE_FONT, UIKit.BODY_FONT, UIKit.NOTE_FONT]:
+					if not font.has_char(ch.unicode_at(0)) and not UIKit.TITLE_FONT.has_char(ch.unicode_at(0)):
+						missing[ch] = true

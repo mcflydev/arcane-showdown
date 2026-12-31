@@ -1,0 +1,482 @@
+
+// Cenários de Última Graça. Unidades em metros; a câmera olha para -z.
+#define SCENE
+#if WHO == 61
+#define EYE_AT vec3(0.6, 1.9, 6.0)
+#define PITCH 0.13
+#elif WHO == 62
+#define EYE_AT vec3(0.0, 1.8, 6.0)
+#define PITCH 0.10
+#elif WHO == 63
+#define EYE_AT vec3(0.2, 1.7, 6.0)
+#define PITCH 0.02
+#elif WHO == 64
+#define EYE_AT vec3(0.0, 1.7, 6.0)
+#define PITCH 0.12
+#elif WHO == 65
+#define EYE_AT vec3(0.0, 2.0, 7.0)
+#define PITCH 0.14
+#elif WHO == 66
+#define EYE_AT vec3(0.0, 2.1, 6.5)
+#define PITCH 0.04
+#elif WHO == 67
+#define EYE_AT vec3(0.0, 1.4, 6.0)
+#define PITCH 0.18
+#elif WHO == 68
+#define EYE_AT vec3(0.0, 1.7, 6.0)
+#define PITCH 0.08
+#elif WHO == 70
+#define EYE_AT vec3(0.6, 1.7, 5.2)
+#define PITCH 0.10
+#else
+#define EYE_AT vec3(0.0, 4.4, 5.2)
+#define PITCH -0.76
+#endif
+
+float hash1(float n) {
+	return fract(sin(n * 91.345) * 47453.5453);
+}
+
+// Janela ou porta em ogiva.
+float ogive(vec2 q, float w, float h) {
+	return max(abs(q.x) + max(q.y - h * 0.25, 0.0) * w / (h * 0.75) - w, abs(q.y) - h);
+}
+
+float roof(vec3 p, vec3 b, float h) {
+	vec2 n = normalize(vec2(h, b.x));
+	return max(max(dot(vec2(abs(p.x), p.y - b.y - h), n), b.y - 0.06 - p.y), abs(p.z) - b.z);
+}
+
+float cone(vec3 p, float r, float h) {
+	vec2 n = normalize(vec2(h, r));
+	float a = max(abs(p.x), abs(p.z)) * 0.72 + length(p.xz) * 0.28;
+	return max(dot(vec2(a, p.y - h), n), -p.y);
+}
+
+void crucifix(inout vec2 d, vec3 p, float s, float m) {
+	p /= s;
+	float v = min(box(p - vec3(0.0, 0.6, 0.0), vec3(0.07, 0.6, 0.06), 0.01), box(p - vec3(0.0, 0.85, 0.0), vec3(0.32, 0.07, 0.06), 0.01));
+	U(d, v * s, m);
+}
+
+// Casa de fronteira: empena alta e pontuda, varanda e janelas em ogiva. Frente em +z.
+void house(inout vec2 d, vec3 p, vec3 b, float h, float k) {
+	U(d, box(p - vec3(0.0, b.y * 0.5, 0.0), vec3(b.x, b.y * 0.5, b.z), 0.02), WOOD);
+	U(d, roof(p, vec3(b.x + 0.35, b.y, b.z + 0.3), h), COAT);
+	U(d, max(roof(p + vec3(0.0, 0.18, 0.0), vec3(b.x, b.y, b.z + 0.02), h), 0.0 - p.y), WOOD);
+	float f = p.z - b.z;
+	vec2 w = vec2(abs(p.x) - b.x * 0.52, p.y - b.y * 0.68);
+	bool lit = k > 0.45 && (p.x > 0.0 || k > 0.8);
+	U(d, max(ogive(w, 0.34, 0.62), abs(f) - 0.05), lit ? FIRE_GOLD : HOLE);
+	U(d, max(abs(ogive(w, 0.36, 0.66)) - 0.05, abs(f) - 0.10), WOOD);
+	U(d, max(min(abs(w.x), abs(w.y)) - 0.025, max(ogive(w, 0.34, 0.62), abs(f) - 0.08)), NIGHT);
+	U(d, max(ogive(vec2(p.x, p.y - 0.95), 0.45, 0.95), abs(f) - 0.06), HOLE);
+	vec2 e = vec2(p.x, p.y - b.y - h * 0.35);
+	U(d, max(length(e) - 0.32, abs(f) - 0.06), k > 0.6 ? FIRE_PURPLE : HOLE);
+	U(d, max(abs(length(e) - 0.36) - 0.05, abs(f) - 0.12), WOOD);
+	// Varanda.
+	U(d, box(p - vec3(0.0, b.y * 0.48, b.z + 0.7), vec3(b.x + 0.1, 0.07, 0.75), 0.02), WOOD);
+	U(d, box(vec3(abs(abs(p.x) - b.x * 0.5) - b.x * 0.46, p.y - b.y * 0.24, p.z - b.z - 1.35), vec3(0.07, b.y * 0.24, 0.07), 0.01), WOOD);
+	U(d, cone(p - vec3(0.0, b.y + h - 0.1, b.z + 0.1), 0.10, 0.9), STEEL);
+}
+
+void cathedral(inout vec2 d, vec3 p) {
+	U(d, box(p - vec3(0.0, 4.0, -4.0), vec3(3.0, 4.0, 5.0), 0.05), NIGHT);
+	U(d, roof(p + vec3(0.0, 0.0, 4.0), vec3(3.3, 8.0, 5.2), 4.5), COAT);
+	vec3 q = vec3(abs(p.x) - 3.4, p.y, p.z - 0.6);
+	U(d, box(q - vec3(0.0, 5.5, 0.0), vec3(1.15, 5.5, 1.15), 0.05), NIGHT);
+	U(d, box(vec3(q.x, mod(q.y, 2.6) - 1.3, q.z), vec3(1.3, 0.12, 1.3), 0.03) + max(0.0, q.y - 11.2), NIGHT);
+	U(d, cone(q - vec3(0.0, 11.0, 0.0), 1.4, 7.0), COAT);
+	U(d, cone(vec3(abs(q.x) - 1.05, q.y - 11.0, abs(q.z) - 1.05), 0.25, 2.0), COAT);
+	crucifix(d, q - vec3(0.0, 17.6, 0.0), 1.5, NIGHT);
+	U(d, max(ogive(vec2(q.x, q.y - 8.6), 0.42, 1.4), abs(q.z - 1.15) - 0.06), FIRE_PURPLE);
+	vec2 r = vec2(p.x, p.y - 7.4);
+	float spokes = abs(mod(atan(r.x, r.y) + 0.3927, 0.7854) - 0.3927) * length(r);
+	U(d, max(length(r) - 1.35, abs(p.z - 1.0) - 0.08), spokes < 0.09 || abs(length(r) - 0.6) < 0.07 ? NIGHT : FIRE_PURPLE);
+	U(d, max(ogive(vec2(p.x, p.y - 2.0), 1.1, 2.0), abs(p.z - 1.0) - 0.1), HOLE);
+	U(d, box(p - vec3(0.0, 0.15, 2.2), vec3(3.0, 0.15, 1.2), 0.03), STEEL);
+}
+
+void lamp(inout vec2 d, vec3 p, float h) {
+	U(d, cyl(p - vec3(0.0, h * 0.5, 0.0), 0.055, h * 0.5), NIGHT);
+	U(d, box(p - vec3(0.25, h, 0.0), vec3(0.32, 0.035, 0.035), 0.01), NIGHT);
+	vec3 q = p - vec3(0.5, h - 0.38, 0.0);
+	U(d, box(q, vec3(0.11, 0.17, 0.11), 0.02), FIRE_GOLD);
+	U(d, box(vec3(abs(q.x) - 0.13, q.y, abs(q.z) - 0.13), vec3(0.02, 0.2, 0.02), 0.0), NIGHT);
+	U(d, cone(q - vec3(0.0, 0.19, 0.0), 0.2, 0.22), NIGHT);
+	U(d, box(q - vec3(0.0, -0.21, 0.0), vec3(0.16, 0.03, 0.16), 0.0), NIGHT);
+}
+
+void water_tower(inout vec2 d, vec3 p) {
+	vec3 q = vec3(abs(p.x), p.y, abs(p.z));
+	U(d, tap(q, vec3(1.35, 0.0, 1.35), vec3(0.9, 5.2, 0.9), 0.11, 0.09), WOOD);
+	U(d, box(vec3(q.x, mod(p.y, 1.8) - 0.9, q.z - 1.15), vec3(1.2, 0.06, 0.05), 0.0) + max(0.0, p.y - 5.0), WOOD);
+	U(d, cyl(p - vec3(0.0, 5.3, 0.0), 1.75, 0.09), WOOD);
+	float a = atan(p.x, p.z);
+	U(d, cyl(p - vec3(0.0, 6.6, 0.0), 1.45, 1.25) + 0.025 * abs(sin(a * 14.0)), WOOD);
+	U(d, tor(vec3(p.x, abs(p.y - 6.6) - 0.7, p.z), 1.47, 0.05), STEEL);
+	U(d, cone(p - vec3(0.0, 7.85, 0.0), 1.6, 1.5), COAT);
+	// A marca: mira sobre cruz.
+	vec2 s = vec2(p.x, p.y - 6.6);
+	float g = min(abs(length(s) - 0.42), min(max(abs(s.x), abs(s.y) - 0.85), max(abs(s.y), abs(s.x) - 0.65))) - 0.035;
+	U(d, max(g, abs(length(p.xz) - 1.47) - 0.05), p.z > 0.0 ? FIRE_PURPLE : WOOD);
+}
+
+// Árvore morta: galhos que se dobram três vezes.
+float tree(vec3 p, float k, float tall) {
+	p.x += sin(p.y * 1.1 + k * 6.0) * 0.22;
+	float v = tap(p, vec3(0.0, -0.2, 0.0), vec3(0.0, tall, 0.0), 0.34, 0.15);
+	v = min(v, tap(vec3(abs(p.x), p.y, p.z), vec3(0.1, 0.35, 0.1), vec3(0.85, -0.1, 0.35), 0.16, 0.04));
+	p.y -= tall;
+	float r = 0.15;
+	float l = tall * 0.42;
+	for (int i = 0; i < 4; i++) {
+		p.xz = rot(p.xz, 1.1 + k * 2.0 + float(i));
+		p.x = abs(p.x);
+		p.xy = rot(p.xy, 0.62 + 0.2 * k);
+		v = min(v, tap(p, vec3(0.0), vec3(0.0, l, 0.0), r, r * 0.55));
+		p.y -= l * 0.92;
+		l *= 0.72;
+		r *= 0.58;
+	}
+	return v * 0.8;
+}
+
+float ground(vec3 p, float rough) {
+	return (p.y + rough * (noise3(vec3(p.x * 0.7, 0.0, p.z * 0.7)) - 0.5) + rough * 0.25 * noise3(vec3(p.x * 3.0, 0.0, p.z * 3.0))) * 0.75;
+}
+
+void tomb(inout vec2 d, vec3 p, float k) {
+	p.xy = rot(p.xy, (k - 0.5) * 0.35);
+	if (k < 0.35) {
+		crucifix(d, p + vec3(0.0, 0.1, 0.0), 1.0 + k, STEEL);
+	} else if (k < 0.8) {
+		float v = min(box(p - vec3(0.0, 0.35, 0.0), vec3(0.36, 0.5, 0.09), 0.03), max(length(p.xy - vec2(0.0, 0.8)) - 0.36, abs(p.z) - 0.09));
+		U(d, v, STEEL);
+		U(d, box(vec3(p.x, abs(p.y - 0.7) - 0.07, p.z - 0.09), vec3(0.2, 0.02, 0.02), 0.0), HOLE);
+	} else {
+		U(d, box(p - vec3(0.0, 0.25, 0.0), vec3(0.4, 0.3, 0.4), 0.04), STEEL);
+		U(d, cone(p - vec3(0.0, 0.5, 0.0), 0.26, 1.8), STEEL);
+	}
+}
+
+void candle(inout vec2 d, vec3 p, float h) {
+	U(d, cyl(p - vec3(0.0, h * 0.5, 0.0), 0.06, h * 0.5) - 0.01, CLOTH);
+	U(d, flame(p, vec3(0.0, h + 0.03, 0.0), 0.2, 0.05), FIRE_GOLD);
+}
+
+vec2 map(vec3 p) {
+	vec2 d = vec2(1000.0, 0.0);
+	vec2 e = vec2(1000.0, 0.0);
+	vec3 q;
+	float v;
+	float i;
+	float k;
+
+#if WHO == 61
+	// Rua principal, com a catedral no fim.
+	U(d, ground(p, 0.22) , LEATHER);
+	float side = sign(p.x);
+	i = clamp(floor((2.0 - p.z) / 7.4 + 0.5), 0.0, 4.0);
+	k = hash1(i * 2.0 + (side > 0.0 ? 1.0 : 6.0));
+	q = vec3(abs(p.x) - 9.6 - k * 0.8, p.y, p.z + i * 7.4 - 2.0);
+	q = vec3(q.z * side, q.y, -q.x);
+	house(d, q, vec3(2.7, 4.0 + 2.2 * k, 2.6), 2.4 + 2.0 * hash1(k * 9.0), k);
+	d.x *= 0.8;
+	cathedral(d, p - vec3(-1.0, 0.0, -40.0));
+	water_tower(d, p - vec3(6.2, 0.0, -17.0));
+	lamp(d, p - vec3(-5.0, 0.0, -1.5), 3.4);
+	q = p - vec3(5.2, 0.0, -8.0);
+	q.x = -q.x;
+	lamp(d, q, 3.4);
+	lamp(d, p - vec3(-5.0, 0.0, -17.0), 3.4);
+	U(d, max(tor(vec3(p.x - 3.6, p.y - 0.75, p.z + 1.2).xzy, 0.75, 0.07), -10.0), WOOD);
+	q = p - vec3(3.6, 0.75, -1.2);
+	U(d, max(min(abs(q.x), abs(q.y)) - 0.03, max(length(q.xy) - 0.75, abs(q.z) - 0.04)), WOOD);
+#elif WHO == 62
+	// Cemitério na colina.
+	U(d, ground(p + vec3(0.0, 0.5 - 0.045 * max(-p.z, 0.0), 0.0), 0.9), LEATHER);
+	vec2 cell = floor(vec2(p.x / 2.3, p.z / 3.0));
+	k = hash3(vec3(cell, 4.0));
+	vec2 c2 = (cell + 0.5) * vec2(2.3, 3.0);
+	if (p.z < 3.5 && p.z > -24.0 && abs(c2.x) > 1.2 && k > 0.12) {
+		tomb(d, vec3(p.x - c2.x - (k - 0.5) * 0.5, p.y + 0.5 - 0.045 * max(-c2.y, 0.0), p.z - c2.y), hash3(vec3(cell, 8.0)));
+	}
+	d.x = min(d.x, 0.7);
+	U(d, tree(p - vec3(-5.6, -0.3, -1.5), 0.35, 3.0), WOOD);
+	U(d, tree(p - vec3(7.5, 0.2, -9.0), 0.7, 3.2), WOOD);
+	// Mausoléu.
+	q = p - vec3(5.0, 0.1, -6.0);
+	q.xz = rot(q.xz, 0.35);
+	U(d, box(q - vec3(0.0, 1.4, 0.0), vec3(1.5, 1.6, 1.5), 0.04), STEEL);
+	U(d, roof(q, vec3(1.9, 2.95, 1.8), 1.7), STEEL);
+	U(d, max(ogive(vec2(q.x, q.y - 1.1), 0.6, 1.15), abs(q.z - 1.5) - 0.06), FIRE_PURPLE);
+	U(d, box(vec3(mod(q.x + 0.1, 0.2) - 0.1, q.y - 1.0, q.z - 1.55), vec3(0.025, 1.0, 0.025), 0.0), NIGHT);
+	U(d, cyl(vec3(abs(q.x) - 1.15, q.y - 1.4, q.z - 1.65), 0.16, 1.5), STEEL);
+	crucifix(d, q - vec3(0.0, 4.5, 1.5), 1.1, STEEL);
+	cathedral(d, p - vec3(-9.0, 1.0, -44.0));
+	lamp(d, p - vec3(-2.3, 0.0, -5.0), 2.6);
+#elif WHO == 63
+	// Mina abandonada.
+	v = 2.9 - length((p.xy - vec2(0.0, 1.3)) * vec2(0.92, 1.0)) - 0.9 * (noise3(p * 0.9) - 0.5) - 0.22 * noise3(p * 3.0);
+	U(d, v * 0.6, STEEL);
+	U(d, ground(p, 0.25), LEATHER);
+	q = vec3(abs(p.x), p.y, mod(p.z + 1.0, 4.6) - 2.3);
+	U(d, tap(q, vec3(2.15, -0.1, 0.0), vec3(1.7, 3.0, 0.0), 0.19, 0.17), WOOD);
+	U(d, box(q - vec3(0.0, 3.05, 0.0), vec3(2.3, 0.18, 0.18), 0.03), WOOD);
+	U(d, tap(q, vec3(1.8, 2.2, 0.0), vec3(1.0, 2.95, 0.0), 0.09, 0.09), WOOD);
+	U(d, box(vec3(abs(p.x) - 0.7, p.y - 0.17, p.z), vec3(0.045, 0.06, 60.0), 0.0), STEEL);
+	U(d, box(vec3(p.x, p.y - 0.07, mod(p.z, 0.95) - 0.47), vec3(1.05, 0.06, 0.13), 0.01), WOOD);
+	// Vagonete com ossos.
+	q = p - vec3(0.0, 0.2, -4.4);
+	v = box(q - vec3(0.0, 0.75, 0.0), vec3(0.75 + 0.18 * (q.y - 0.7), 0.45, 0.95), 0.05);
+	U(d, max(v, -box(q - vec3(0.0, 1.0, 0.0), vec3(0.65, 0.5, 0.85), 0.02)), STEEL);
+	U(d, cyl(vec3(abs(q.x) - 0.7, q.y - 0.2, abs(q.z) - 0.55).yxz, 0.23, 0.06), NIGHT);
+	skull(e, (q - vec3(-0.25, 1.2, 0.3)) * 2.9, 0.0);
+	join(d, e, 2.9);
+	e = vec2(1000.0, 0.0);
+	skull(e, (q - vec3(0.32, 1.18, 0.4)) * 3.2, 0.0);
+	join(d, e, 3.2);
+	// Veio que não devia ter sido aberto.
+	U(d, ell(p - vec3(0.0, 1.5, -30.0), vec3(2.4, 2.4, 0.5)), FIRE_CYAN);
+	for (int j = 0; j < 5; j++) {
+		float fj = float(j);
+		vec3 at = vec3((j % 2 == 0 ? -1.0 : 1.0) * 2.35, 0.3 + 0.5 * hash1(fj), -1.5 - fj * 3.4);
+		vec3 up = vec3((j % 2 == 0 ? 0.55 : -0.55), 0.9, 0.2);
+		U(d, tap(p, at, at + up, 0.15, 0.01), FIRE_CYAN);
+		U(d, tap(p, at, at + up * vec3(0.2, 0.8, 2.0), 0.11, 0.01), FIRE_CYAN);
+	}
+	q = p - vec3(-1.35, 2.35, -1.2);
+	U(d, box(q, vec3(0.1, 0.16, 0.1), 0.02), FIRE_GOLD);
+	U(d, box(vec3(abs(q.x) - 0.12, q.y, abs(q.z) - 0.12), vec3(0.02, 0.19, 0.02), 0.0), NIGHT);
+	U(d, tap(q, vec3(0.0, 0.2, 0.0), vec3(0.0, 0.8, 0.0), 0.02, 0.02), NIGHT);
+#elif WHO == 64 || WHO == 65
+	// Floresta morta; na 65, a fogueira.
+	U(d, ground(p, 0.5), LEATHER);
+	vec2 cell = floor(p.xz / 4.2);
+	k = hash3(vec3(cell, 2.0));
+	vec2 c2 = (cell + 0.5) * 4.2 + (vec2(k, hash3(vec3(cell, 5.0))) - 0.5) * 1.2;
+	if (abs(c2.x) > 2.4 + max(0.0, 1.5 - k * 2.0) && c2.y < 3.2 || c2.y < -20.0) {
+		U(d, tree(p - vec3(c2.x, -0.15, c2.y), k, 2.8 + 1.8 * k), WOOD);
+	}
+	d.x = min(d.x, 1.1);
+	#if WHO == 64
+	// Pedras do ritual.
+	for (int j = 0; j < 6; j++) {
+		float aj = float(j) * 1.0472 + 0.5;
+		q = p - vec3(cos(aj) * 2.7, 0.0, -8.0 + sin(aj) * 2.7);
+		q.xy = rot(q.xy, 0.12 * sin(aj * 5.0));
+		U(d, box(q - vec3(0.0, 0.8, 0.0), vec3(0.34, 1.1 + 0.3 * sin(aj * 3.0), 0.22), 0.1), STEEL);
+		U(d, box(vec3(q.x, q.y - 1.1, q.z - 0.22), vec3(0.03, 0.4, 0.02), 0.0), FIRE_CYAN);
+		U(d, box(vec3(q.x, q.y - 1.2, q.z - 0.22), vec3(0.13, 0.03, 0.02), 0.0), FIRE_CYAN);
+	}
+	#else
+	for (int j = 0; j < 5; j++) {
+		float aj = float(j) * 1.2566;
+		U(d, tap(p, vec3(cos(aj) * 0.75, 0.05, sin(aj) * 0.75 - 1.0), vec3(-cos(aj) * 0.12, 0.42, -1.0), 0.11, 0.08), WOOD);
+		U(d, flame(p, vec3(cos(aj * 2.0) * 0.26, 0.15, sin(aj * 2.0) * 0.2 - 1.0), 0.9 + 0.5 * hash1(aj), 0.24), FIRE_GOLD);
+	}
+	for (int j = 0; j < 9; j++) {
+		float aj = float(j) * 0.698;
+		U(d, ell(p - vec3(cos(aj) * 1.15, 0.05, sin(aj) * 1.05 - 1.0), vec3(0.22, 0.16, 0.2)), STEEL);
+	}
+	// Alguém já está sentado aqui.
+	q = p - vec3(-2.5, 0.0, -1.7);
+	q.xz = rot(q.xz, -0.9);
+	v = smin(tap(q, vec3(0.0, 0.15, 0.0), vec3(0.0, 1.15, 0.0), 0.62, 0.3), tap(q, vec3(0.1, 0.3, 0.3), vec3(0.2, 0.25, 0.75), 0.36, 0.2), 0.25);
+	U(d, v + 0.05 * sin(atan(q.x, q.z) * 9.0) * smoothstep(1.2, 0.0, q.y), COAT);
+	U(d, ell(q - vec3(0.0, 1.45, 0.1), vec3(0.24, 0.3, 0.25)), HOLE);
+	hat(e, (q - vec3(0.0, 1.6, 0.1)) * 3.0, COAT, LEATHER, 1.8, 0.1, 1.0);
+	join(d, e, 3.0);
+	U(d, tap(q, vec3(0.3, 0.7, 0.4), vec3(0.75, 1.9, 0.55), 0.04, 0.03), STEEL);
+	U(d, tap(p, vec3(1.8, 0.2, -1.6), vec3(3.8, 0.28, -0.5), 0.27, 0.24), WOOD);
+	#endif
+#elif WHO == 66
+	// Igreja profanada, por dentro.
+	U(d, p.y + 0.02 * step(0.95, fract(p.x * 0.8)), STEEL);
+	U(d, 6.4 - abs(p.x), NIGHT);
+	q = vec3(abs(p.x) - 3.9, p.y, mod(p.z, 4.8) - 2.4);
+	U(d, cyl(q - vec3(0.0, 3.0, 0.0), 0.36, 3.2) + 0.03 * abs(sin(atan(q.x, q.z) * 5.0)), STEEL);
+	U(d, box(q - vec3(0.0, 0.25, 0.0), vec3(0.55, 0.3, 0.55), 0.04), STEEL);
+	U(d, box(q - vec3(0.0, 5.1, 0.0), vec3(0.55, 0.16, 0.55), 0.04), STEEL);
+	// Abóbada em ogiva com nervuras.
+	float arch = 5.6 - length(vec2(abs(p.x) + 1.6, max(p.y - 5.2, 0.0)));
+	float rib = 0.24 * smoothstep(0.28, 0.2, abs(q.z));
+	U(d, max(arch - rib, 5.0 - p.y) * 0.8, rib > 0.05 ? STEEL : NIGHT);
+	U(d, p.z + 21.0, NIGHT);
+	vec2 w = vec2(p.x, p.y - 5.4);
+	float spokes = abs(mod(atan(w.x, w.y) + 0.2618, 0.5236) - 0.2618) * length(w);
+	U(d, max(length(w) - 1.7, abs(p.z + 21.0) - 0.12), spokes < 0.07 || abs(length(w) - 0.75) < 0.06 ? NIGHT : FIRE_PURPLE);
+	U(d, max(ogive(vec2(abs(p.x) - 2.55, p.y - 3.2), 0.5, 1.9), abs(p.z + 21.0) - 0.12), abs(mod(p.y, 0.7) - 0.35) < 0.03 ? NIGHT : FIRE_PURPLE);
+	// Bancos tombados.
+	k = floor(p.z / 1.9);
+	q = vec3(abs(p.x) - 2.35, p.y, mod(p.z, 1.9) - 0.95);
+	if (p.z < 2.0 && p.z > -13.0) {
+		q.xy = rot(q.xy, 0.10 * sin(k * 7.0 + sign(p.x)));
+		U(d, box(q - vec3(0.0, 0.5, 0.0), vec3(1.15, 0.05, 0.26), 0.01), WOOD);
+		U(d, box(q - vec3(0.0, 0.85, -0.25), vec3(1.15, 0.38, 0.05), 0.01), WOOD);
+		U(d, box(vec3(abs(q.x) - 1.12, q.y - 0.55, q.z), vec3(0.06, 0.6, 0.3), 0.03), WOOD);
+	}
+	d.x *= 0.85;
+	U(d, box(p - vec3(0.0, 0.03, -4.0), vec3(0.62, 0.03, 13.0), 0.01), RED);
+	U(d, box(p - vec3(0.0, 0.7, -16.5), vec3(1.7, 0.7, 0.6), 0.04), STEEL);
+	U(d, box(p - vec3(0.0, 1.0, -15.88), vec3(0.6, 0.55, 0.03), 0.01), RED);
+	crucifix(d, vec3(p.x, 4.6 - p.y, p.z + 17.0), 2.6, WOOD);
+	for (int j = 0; j < 7; j++) {
+		float fj = float(j);
+		candle(d, p - vec3(-1.4 + fj * 0.47, 1.4, -16.2 + 0.2 * sin(fj * 3.0)), 0.25 + 0.35 * hash1(fj + 1.0));
+	}
+	candle(d, p - vec3(-3.0, 0.0, 1.0), 0.45);
+	candle(d, p - vec3(-3.25, 0.0, 1.25), 0.3);
+	candle(d, p - vec3(3.1, 0.0, -0.6), 0.5);
+#elif WHO == 67
+	// Patíbulo.
+	U(d, ground(p + vec3(0.0, 0.03 * p.x * p.x * 0.4, 0.0), 0.5), LEATHER);
+	q = p - vec3(0.0, 0.0, -5.0);
+	U(d, box(q - vec3(0.0, 1.5, 0.0), vec3(4.0, 0.1, 1.6), 0.02), WOOD);
+	U(d, box(vec3(mod(q.x + 1.0, 2.0) - 1.0, q.y - 0.7, abs(q.z) - 1.4), vec3(0.12, 0.8, 0.12), 0.02) + max(0.0, abs(q.x) - 4.2), WOOD);
+	U(d, box(vec3(abs(q.x) - 3.4, q.y - 3.8, q.z), vec3(0.16, 2.6, 0.16), 0.02), WOOD);
+	U(d, box(q - vec3(0.0, 6.3, 0.0), vec3(4.2, 0.17, 0.17), 0.02), WOOD);
+	U(d, tap(vec3(abs(q.x), q.yz), vec3(3.4, 5.2, 0.0), vec3(2.4, 6.2, 0.0), 0.1, 0.1), WOOD);
+	for (int j = 0; j < 3; j++) {
+		float x = -2.0 + float(j) * 2.0;
+		vec3 r = q - vec3(x + 0.05 * sin(q.y * 2.0), 0.0, 0.0);
+		U(d, tap(r, vec3(0.0, 4.6, 0.0), vec3(0.0, 6.2, 0.0), 0.045, 0.045), CLOTH);
+		U(d, cyl(r - vec3(0.0, 4.5, 0.0), 0.09, 0.2), CLOTH);
+		U(d, tor((r - vec3(0.0, 3.98, 0.0)).xzy * vec3(1.15, 1.0, 0.9), 0.3, 0.045), CLOTH);
+	}
+	for (int j = 0; j < 5; j++) {
+		U(d, box(q - vec3(4.4 + float(j) * 0.35, 1.3 - float(j) * 0.3, 0.6), vec3(0.2, 0.06, 0.7), 0.01), WOOD);
+	}
+	// Corvos.
+	for (int j = 0; j < 4; j++) {
+		vec3 r = q - vec3(-3.3 + float(j) * 1.9 + 0.5 * hash1(float(j)), 6.62, 0.0);
+		U(d, ell(r, vec3(0.22, 0.13, 0.12)), NIGHT);
+		U(d, sph(r - vec3(0.18, 0.13, 0.0), 0.085), NIGHT);
+		U(d, tap(r, vec3(0.22, 0.13, 0.0), vec3(0.38, 0.09, 0.0), 0.035, 0.005), NIGHT);
+		U(d, tap(r, vec3(-0.15, 0.0, 0.0), vec3(-0.42, -0.1, 0.0), 0.06, 0.02), NIGHT);
+	}
+	q = p - vec3(-7.6, 0.0, -9.0);
+	U(d, tree(q, 0.5, 3.4), WOOD);
+	i = clamp(floor(p.x / 6.0 + 0.5), -5.0, 5.0);
+	k = hash1(i + 20.0);
+	house(d, p - vec3(i * 6.0, 0.0, -30.0 - k * 3.0), vec3(2.2, 3.0 + 2.0 * k, 2.0), 3.0, k);
+	d.x *= 0.85;
+	water_tower(d, p - vec3(11.0, 0.0, -22.0));
+	lamp(d, p - vec3(-4.9, 0.0, -3.2), 3.0);
+#elif WHO == 68
+	// Saloon do Barão.
+	U(d, p.y, WOOD);
+	U(d, 7.4 - abs(p.x), WOOD);
+	U(d, 6.4 - p.y, WOOD);
+	U(d, p.z + 11.0, WOOD);
+	U(d, box(vec3(mod(p.x, 0.5) - 0.25, p.y - 1.0, p.z + 10.95), vec3(0.22, 0.9, 0.06), 0.02), WOOD);
+	U(d, box(vec3(p.x, p.y - 6.2, mod(p.z, 3.0) - 1.5), vec3(8.0, 0.24, 0.2), 0.03), WOOD);
+	// Janelas altas com a lua atrás.
+	vec2 w = vec2(abs(p.x) - 5.6, p.y - 3.4);
+	U(d, max(ogive(w, 0.75, 1.9), abs(p.z + 11.0) - 0.08), min(abs(w.x), abs(mod(w.y, 0.8) - 0.4)) < 0.035 ? NIGHT : FIRE_PURPLE);
+	U(d, max(abs(ogive(w, 0.8, 2.0)) - 0.08, abs(p.z + 11.0) - 0.16), WOOD);
+	q = vec3(abs(abs(p.x) - 5.6) - 1.05, p.y - 3.3, p.z + 10.7);
+	U(d, (box(q, vec3(0.36, 2.4, 0.12), 0.05) + 0.07 * sin(p.x * 22.0)) * 0.6, RED);
+	// Balcão e estante em arcos.
+	U(d, box(p - vec3(0.0, 0.62, -7.6), vec3(3.9, 0.62, 0.5), 0.03), WOOD);
+	U(d, box(p - vec3(0.0, 1.3, -7.6), vec3(4.1, 0.07, 0.65), 0.03), LEATHER);
+	U(d, box(vec3(abs(mod(p.x, 1.3) - 0.65), p.y - 0.65, p.z + 7.08), vec3(0.42, 0.42, 0.03), 0.02) + max(0.0, abs(p.x) - 3.6), LEATHER);
+	U(d, box(p - vec3(0.0, 2.9, -10.7), vec3(3.8, 2.4, 0.25), 0.04), WOOD);
+	q = vec3(mod(p.x + 1.25, 2.5) - 1.25, p.y - 3.0, p.z + 10.45);
+	if (abs(p.x) < 3.75) {
+		U(d, max(ogive(q.xy, 1.0, 1.8), abs(q.z) - 0.05), NIGHT);
+		U(d, max(abs(ogive(q.xy, 1.06, 1.9)) - 0.07, abs(q.z) - 0.16), GOLD);
+		U(d, max(box(vec3(q.x, mod(q.y, 0.95) - 0.47, q.z - 0.1), vec3(0.95, 0.04, 0.16), 0.0), abs(q.y) - 1.35), WOOD);
+		vec3 r = vec3(mod(p.x, 0.27) - 0.135, mod(q.y, 0.95) - 0.51, q.z - 0.12);
+		k = hash3(vec3(floor(p.x / 0.27), floor(q.y / 0.95), 1.0));
+		if (abs(q.y) < 1.35 && abs(q.x) < 0.85 && k > 0.2) {
+			v = min(cyl(r - vec3(0.0, 0.17, 0.0), 0.075, 0.14), cyl(r - vec3(0.0, 0.38, 0.0), 0.028, 0.1));
+			U(d, v, k > 0.93 ? FIRE_PURPLE : (k > 0.6 ? GREEN : LEATHER));
+		}
+	}
+	// Caveira de touro sobre o balcão.
+	skull(e, (p - vec3(0.0, 5.3, -10.3)) * 1.7, FIRE_RED);
+	U(e, horn(vec3(abs(p.x), p.y - 5.3, p.z + 10.3) * 1.7, vec3(0.5, 0.4, 0.0), vec3(2.2, 0.3, 0.1), vec3(2.3, 1.7, 0.4), 0.22), BONE);
+	join(d, e, 1.7);
+	// Lustre de roda.
+	q = p - vec3(0.0, 4.35, -4.0);
+	U(d, tor(q, 1.5, 0.085), NIGHT);
+	U(d, box(q, vec3(1.5, 0.05, 0.05), 0.0), NIGHT);
+	U(d, box(q, vec3(0.05, 0.05, 1.5), 0.0), NIGHT);
+	U(d, tap(q, vec3(0.0), vec3(0.0, 2.2, 0.0), 0.04, 0.04), NIGHT);
+	float an = mod(atan(q.z, q.x) + 0.3927, 0.7854) - 0.3927;
+	candle(d, vec3(length(q.xz) * cos(an) - 1.5, q.y - 0.05, length(q.xz) * sin(an)), 0.26);
+	// Mesas e cadeiras vazias.
+	q = vec3(abs(p.x) - 4.6, p.y, p.z + 3.6);
+	U(d, cyl(q - vec3(0.0, 1.0, 0.0), 1.0, 0.06) - 0.02, WOOD);
+	U(d, cyl(q - vec3(0.0, 0.5, 0.0), 0.12, 0.5), WOOD);
+	candle(d, q - vec3(0.2, 1.08, 0.0), 0.28);
+	q = q - vec3(-1.25, 0.0, 0.9);
+	q.xz = rot(q.xz, 0.7);
+	U(d, box(q - vec3(0.0, 0.6, 0.0), vec3(0.34, 0.04, 0.34), 0.01), WOOD);
+	U(d, box(vec3(abs(q.x) - 0.3, q.y - 0.3, abs(q.z) - 0.3), vec3(0.04, 0.32, 0.04), 0.0), WOOD);
+	U(d, box(vec3(abs(q.x) - 0.3, q.y - 1.0, q.z - 0.3), vec3(0.04, 0.5, 0.04), 0.0), WOOD);
+	U(d, box(vec3(q.x, abs(q.y - 1.15) - 0.17, q.z - 0.3), vec3(0.3, 0.07, 0.03), 0.0), WOOD);
+#elif WHO == 69
+	// Tampo da mesa de duelo.
+	U(d, box(p - vec3(0.0, -0.3, 4.0), vec3(20.0, 0.3, 6.0), 0.04) + 0.03 * smoothstep(0.03, 0.0, abs(mod(p.x + 0.04 * sin(p.z), 1.15) - 0.575)), WOOD);
+	U(d, box(p - vec3(0.0, -0.12, -1.98), vec3(20.0, 0.17, 0.09), 0.03), NIGHT);
+	U(d, sph(vec3(mod(p.x, 1.3) - 0.65, p.y + 0.1, p.z + 1.86), 0.07), GOLD);
+	vec2 c = vec2(p.x, p.z - 1.0);
+	float ring = min(abs(length(c) - 2.05), abs(length(c) - 1.8)) - 0.018;
+	ring = min(ring, max(min(abs(c.x), abs(c.y)) - 0.018, length(c) - 2.35));
+	ring = min(ring, max(abs(abs(c.x) + abs(c.y) - 1.8) - 0.016, length(c) - 1.8));
+	U(d, max(ring, abs(p.y) - 0.012), HOLE);
+	candle(d, (p - vec3(5.3, 0.0, -1.2)) * 0.5, 0.40);
+	candle(d, (p - vec3(5.75, 0.0, -0.95)) * 0.5, 0.22);
+	U(d, cyl(p - vec3(5.5, 0.03, -1.1), 0.62, 0.03), CLOTH);
+	for (int j = 0; j < 3; j++) {
+		vec3 r = p - vec3(5.0 + float(j) * 0.42, 0.13, 0.75 + 0.22 * sin(float(j) * 4.0));
+		r.xz = rot(r.xz, 0.6 + float(j) * 1.7);
+		U(d, tap(r, vec3(-0.18, 0.0, 0.0), vec3(0.12, 0.0, 0.0), 0.12, 0.12), GOLD);
+		U(d, tap(r, vec3(0.14, 0.0, 0.0), vec3(0.32, 0.0, 0.0), 0.10, 0.03), STEEL);
+	}
+#elif WHO == 70
+	// Carroça do Vendedor de Almas, parada na estrada.
+	U(d, ground(p, 0.4), LEATHER);
+	q = p - vec3(3.0, 0.0, -2.2);
+	q.xz = rot(q.xz, 0.25);
+	U(d, box(q - vec3(0.0, 1.35, 0.0), vec3(2.5, 0.35, 1.1), 0.04), WOOD);
+	vec3 r = vec3(abs(q.x) - 1.65, q.y - 0.85, abs(q.z) - 1.25);
+	U(d, tor(r.xzy, 0.8, 0.08), WOOD);
+	float an = mod(atan(r.y, r.x) + 0.3927, 0.7854) - 0.3927;
+	vec2 sp = length(r.xy) * vec2(cos(an), sin(an));
+	U(d, max(abs(sp.y) - 0.04, max(length(r.xy) - 0.8, abs(r.z) - 0.04)), WOOD);
+	U(d, sph(r, 0.17), STEEL);
+	float hoop = 0.07 * abs(sin(q.x * 3.1));
+	v = max(length(vec2(q.z, (q.y - 1.7) * 0.72)) - 1.25 + hoop, abs(q.x) - 2.35);
+	v = max(v, 1.6 - q.y);
+	v = max(v, -box(q - vec3(0.0, 2.1, 1.1), vec3(1.0, 0.75, 0.7), 0.3));
+	U(d, v * 0.75, CLOTH);
+	U(d, box(q - vec3(0.0, 1.75, 1.15), vec3(1.15, 0.05, 0.3), 0.01), WOOD);
+	// Frascos de almas pendurados.
+	for (int j = 0; j < 5; j++) {
+		float x = -2.0 + float(j) * 1.0;
+		vec3 f = q - vec3(x, 2.05 + 0.18 * sin(float(j) * 2.0), 1.42);
+		U(d, sph(f, 0.13), FIRE_CYAN);
+		U(d, cyl(f - vec3(0.0, 0.17, 0.0), 0.05, 0.06), WOOD);
+		U(d, tap(f, vec3(0.0, 0.2, 0.0), vec3(0.0, 0.75, -0.15), 0.015, 0.015), NIGHT);
+	}
+	r = q - vec3(0.0, 2.05, 0.45);
+	U(d, ell(r - vec3(0.0, -0.3, 0.0), vec3(0.48, 0.65, 0.35)), COAT);
+	U(d, ell(r - vec3(0.0, 0.36, 0.05), vec3(0.2, 0.26, 0.2)), HOLE);
+	U(d, sph(vec3(abs(r.x) - 0.08, r.y - 0.38, r.z - 0.22), 0.03), FIRE_PURPLE);
+	hat(e, (r - vec3(0.0, 0.48, 0.05)) * 3.0, COAT, PURPLE, 1.7, 0.05, 1.5);
+	join(d, e, 3.0);
+	lamp(d, p - vec3(-0.2, 0.0, -1.6), 2.9);
+	U(d, tree(p - vec3(-7.4, -0.2, -5.0), 0.2, 3.4), WOOD);
+	U(d, tree(p - vec3(9.5, -0.2, -9.0), 0.8, 3.0), WOOD);
+	cathedral(d, p - vec3(-9.0, 0.0, -48.0));
+	i = clamp(floor(p.x / 5.5 + 0.5), 0.0, 5.0);
+	k = hash1(i + 31.0);
+	house(d, p - vec3(i * 5.5, 0.0, -36.0), vec3(2.0, 3.0 + 2.0 * k, 2.0), 3.0, k);
+	d.x *= 0.85;
+#endif
+	return d;
+}

@@ -4,7 +4,7 @@ extends Button
 
 signal peeked(id: String)
 
-const CARD_SIZE := Vector2(72, 100)
+const CARD_SIZE := CardArt.SIZE
 
 var id := ""
 var face: CardFace
@@ -48,5 +48,5 @@ func _react() -> void:
 	if lift:
 		lift.kill()
 	lift = create_tween()
-	lift.tween_property(face, "position:y", -11.0 if chosen else (-5.0 if near else 0.0), 0.16) \
+	lift.tween_property(face, "position:y", -22.0 if chosen else (-10.0 if near else 0.0), 0.16) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

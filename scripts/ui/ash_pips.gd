@@ -1,8 +1,9 @@
 class_name AshPips
 extends Control
-## Cinzas como seis brasas: acesas as que você tem.
+## Cinzas em seis chamas: acesas as que você tem.
 
-const FLAME := preload("res://assets/art/icons/cinza.png")
+const FLAME := preload("res://assets/art/icons/cinza.webp")
+const STEP := 23.0
 
 var amount := 0:
 	set(v):
@@ -14,10 +15,10 @@ var pop := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(Duel.MAX_ASH * 10, 11)
-	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	custom_minimum_size = Vector2(Duel.MAX_ASH * STEP, 28)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	tooltip_text = "Cinzas"
+	tooltip_text = "Cinzas: pagam a habilidade e a aposta"
 
 
 func _process(delta: float) -> void:
@@ -29,5 +30,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	for i in Duel.MAX_ASH:
 		var lit := i < amount
-		var y := 2.0 - (roundf(pop * 3.0) if i == amount - 1 else 0.0)
-		draw_texture(FLAME, Vector2(i * 10, y), Color.WHITE if lit else Color(0.42, 0.38, 0.5, 0.75))
+		var y := 2.0 - (pop * 7.0 if i == amount - 1 else 0.0)
+		draw_texture_rect(FLAME, Rect2(i * STEP - 1, y, 24, 24), false,
+			UIKit.ARCANE if lit else Color(0.36, 0.32, 0.38, 0.7))
