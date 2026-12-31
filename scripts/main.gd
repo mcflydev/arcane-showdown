@@ -10,6 +10,8 @@ const CENTER := 0
 const RIGHT := 1
 
 var run: RunState
+var run_open := false
+var sins_pick := 0
 var screen: Control
 var backdrop := Backdrop.new()
 var grain := ColorRect.new()
@@ -22,6 +24,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UIKit.make_theme()
 	Settings.load_file()
+	Profile.load_file()
 	add_child(Sfx.new())
 	add_child(backdrop)
 	_overlay(veil, preload("res://shaders/veil.gdshader"), 40)
@@ -78,8 +81,8 @@ func open_pause() -> void:
 		close_pause()
 		show_menu(), 300))
 	if run:
-		col.add_child(UIKit.label("Voltar ao menu encerra a jornada.", UIKit.NOTE, UIKit.MUTED, 320))
-	col.add_child(UIKit.button("Sair do jogo", func() -> void: get_tree().quit(), 300))
+		col.add_child(UIKit.label("Sair agora encerra a jornada como derrota.", UIKit.NOTE, UIKit.MUTED, 320))
+	col.add_child(UIKit.button("Sair do jogo", _quit, 300))
 	first.grab_focus()
 
 
@@ -91,32 +94,35 @@ func close_pause() -> void:
 	_focus_first()
 
 
-# --- Telas ---
-
 func show_menu() -> void:
+	_abandon()
 	run = null
 	Sfx.music("menu")
-	var box := _page("rua", 8, LEFT, 0.12)
+	var box := _page("rua", 7, LEFT, 0.12)
 	var hero := UIKit.portrait("pistoleiro", 600)
 	hero.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 56)
 	screen.add_child(hero)
 	screen.move_child(hero, 1)
-	box.add_child(UIKit.image("ui/letreiro.webp", Vector2(520, 222)))
+	box.add_child(UIKit.image("ui/letreiro.webp", Vector2(500, 213)))
 	box.add_child(UIKit.label("Seis almas no tambor. Uma mesa no fim da rua.", UIKit.NOTE, UIKit.BONE))
-	box.add_child(_gap(18))
-	box.add_child(UIKit.button("Nova jornada", show_intro, 320))
-	box.add_child(UIKit.button("Como jogar", show_rules, 320))
-	var last := _row(box, 4)
+	box.add_child(_gap(8))
+	box.add_child(UIKit.button("Nova jornada", show_intro, 352))
+	var mid := _row(box, 8)
+	mid.add_child(UIKit.button("Desafios", show_challenges, 172))
+	mid.add_child(UIKit.button("Recordes", show_records, 172))
+	var last := _row(box, 8)
+	last.add_child(UIKit.button("Como jogar", show_rules, 172))
 	last.add_child(UIKit.button("Créditos", show_credits, 172))
-	last.add_child(UIKit.button("Sair", func() -> void: get_tree().quit(), 172))
-	box.add_child(_gap(10))
+	box.add_child(UIKit.button("Sair", _quit, 172))
+	box.add_child(_gap(4))
 	var row := _row(box, 4)
 	_option(row, func() -> String: return "Volume: %d%%" % roundi(Settings.volume * 100), _cycle_volume)
 	_option(row, func() -> String: return "Tremor: %s" % ("sim" if Settings.shake else "não"),
 		func() -> void: Settings.shake = not Settings.shake)
 	_option(row, func() -> String: return "Grão: %s" % ("sim" if Settings.grain else "não"), _toggle_grain)
-	var keys := UIKit.label("Esc: pausa      F11: tela cheia ou janela", UIKit.NOTE, UIKit.MUTED)
-	box.add_child(keys)
+	if Profile.best() > 0:
+		box.add_child(UIKit.label("Recorde: %d pontos" % Profile.best(), UIKit.BODY, UIKit.BRASS))
+	box.add_child(UIKit.label("Esc: pausa      F11: tela cheia ou janela", UIKit.NOTE, UIKit.MUTED))
 
 
 ## Botão de preferência: muda, grava e atualiza o próprio texto.
@@ -164,9 +170,10 @@ func show_rules() -> void:
 		"Número na carta: calibre. Naipes iguais, vence o maior, e o golpe vale 1 alma.",
 		"Cinzas: +1 por rodada e +1 quando perde. Pagam a habilidade e a aposta.",
 		"Subir a Aposta: quem perder a rodada perde 1 alma a mais, seja quem for.",
-		"Os naipes na mão de cada um ficam à vista. Leia o rival e não seja previsível.",
+		"Os naipes na mão de cada um ficam à vista. O rival também lê os seus hábitos.",
 		"Um golpe tira no máximo 3 almas. A partir da rodada 10, todo golpe tira 1 a mais.",
-		"Sem almas no tambor, acabou.",
+		"Óbolos compram cartas, relíquias e itens. Itens são usados no duelo, antes de sacar.",
+		"Vencer sem perder almas, ou em poucas rodadas, rende mais pontos.",
 	]), UIKit.BODY, UIKit.BONE, 960)
 	text.add_child(lines)
 	box.add_child(UIKit.button("Voltar", show_menu))
@@ -287,106 +294,81 @@ func _fill_hero(sheet: Control, id: String) -> void:
 		if part is Label:
 			(part as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(part)
-	var play := UIKit.button("Jogar com %s" % h["name"], func() -> void: start_run(id), 340)
+	var play := UIKit.button("Jogar com %s" % h["name"], show_sins.bind(id), 340)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(play)
 
 
-func start_run(hero: String, seed_value := randi()) -> void:
+func start_run(hero: String, seed_value := randi(), sins := 0, daily := false) -> void:
 	run = RunState.new()
-	run.start(hero, seed_value)
+	run.start(hero, seed_value, sins)
+	run.daily = daily
+	run_open = true
 	show_path()
 
 
+## O mapa: o boneco anda até a parada escolhida, e só então a cena muda.
 func show_path() -> void:
 	Sfx.music("mapa")
-	var box := _page("rua", 10, CENTER, 0.45)
-	_trail(box)
+	backdrop.go("trilha")
+	var map := TrailMap.new(run)
+	_swap(map)
+
+	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", -2)
+	head.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	head.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	head.offset_top = 6
+	head.z_index = 4
+	map.add_child(head)
 	var night := CharacterDB.NIGHTS[run.stage]
-	_heading(box, night["name"])
-	box.add_child(UIKit.label(night["text"], UIKit.NOTE, UIKit.BONE))
-	var row := _row(box, 22)
-	for opt in run.options:
-		var kind: String = opt["kind"]
-		var col := _panel(row, 392, 3)
-		(col.get_parent() as Control).size_flags_vertical = Control.SIZE_FILL
-		col.add_child(UIKit.label(KIND_NAMES[kind], UIKit.NOTE, UIKit.BRASS))
-		if opt.has("enemy"):
-			var e: Dictionary = CharacterDB.ENEMIES[opt["enemy"]]
-			col.add_child(UIKit.portrait(opt["enemy"], 164))
-			col.add_child(_name(str(e["name"])))
-			col.add_child(UIKit.label("%d almas. %s" % [e["souls"], e["hint"]], UIKit.BODY, UIKit.MUTED, 330))
-			var prize := "Prêmio: uma carta"
-			if kind == "elite":
-				prize = "Prêmio: uma relíquia e uma carta"
-			elif kind == "chefe":
-				prize = "Prêmio: todas as almas da cidade"
-			col.add_child(UIKit.label(prize, UIKit.BODY, UIKit.SOUL, 330))
-			col.add_child(_gap(2))
-			col.add_child(UIKit.button("Duelar", start_duel.bind(str(opt["enemy"]), kind)))
-		elif kind == "fogueira":
-			col.add_child(_vista("fogueira"))
-			col.add_child(UIKit.label("Recupere almas ou queime uma carta.", UIKit.BODY, UIKit.BONE, 330))
-			col.add_child(UIKit.button("Descansar", show_campfire))
-		else:
-			col.add_child(_vista("mercador"))
-			col.add_child(UIKit.label("Troque almas por poder.", UIKit.BODY, UIKit.BONE, 330))
-			col.add_child(UIKit.button("Negociar", show_merchant))
-	_status(box)
+	head.add_child(UIKit.label(night["name"], UIKit.TITLE))
+	head.add_child(UIKit.label(night["text"], UIKit.NOTE, UIKit.BONE))
+	for l: Label in head.get_children():
+		l.add_theme_constant_override("outline_size", 10)
+		l.add_theme_color_override("font_outline_color", Color(0.06, 0.035, 0.06, 0.85))
+
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	foot.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	foot.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	foot.offset_bottom = -10
+	map.add_child(foot)
+	foot.add_child(_status())
+	var info := UIKit.plate(640)
+	info.custom_minimum_size.y = 146
+	foot.add_child(info)
+	map.looked.connect(func(n: int, lane: int) -> void: _describe_stop(info, n, lane))
+	map.arrived.connect(_enter_stop)
 
 
-## Sete paradas até o Barão: vencidas apagadas, a atual entre estrelas.
-func _trail(box: Control) -> void:
-	var trail := _row(box, 6)
-	for i in RunState.STAGES.size():
-		if i > 0:
-			var road := UIKit.image("ui/traco.png", Vector2(46, 9), UIKit.BRASS if i <= run.stage else Color("6b6070"))
-			road.stretch_mode = TextureRect.STRETCH_SCALE
-			trail.add_child(road)
-		var kinds: Array = RunState.STAGES[i]
-		var icon := "caveira"
-		if kinds.has("fogueira"):
-			icon = "fogueira"
-		elif not kinds.has("chefe") and not kinds.has("elite"):
-			icon = "chumbo"
-		var here := i == run.stage
-		if here:
-			trail.add_child(UIKit.icon("astro", 20, UIKit.ARCANE))
-		var tint := UIKit.BONE if here else (Color("5d5560") if i < run.stage else Color("9a8f86"))
-		if kinds.has("chefe"):
-			trail.add_child(UIKit.image("portraits/barao_rosto.webp", Vector2(66, 66), Color.WHITE if here else Color(0.7, 0.66, 0.7)))
-		else:
-			trail.add_child(UIKit.icon(icon, 46 if here else 34, tint))
-		if here:
-			trail.add_child(UIKit.icon("astro", 20, UIKit.ARCANE))
-
-
-## Janela para um lugar da cidade.
-func _vista(id: String) -> Control:
-	var pic := UIKit.image("scene/%s.webp" % id, Vector2(326, 180))
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.clip_contents = true
-	return pic
-
-
-## Rodapé do caminho: suas almas, relíquias e baralho.
-func _status(box: Control) -> void:
-	var bar := UIKit.plate(0)
-	bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(bar)
-	var status := _row(bar, 16)
-	status.add_child(_name(str(CharacterDB.HEROES[run.hero]["name"])))
-	status.add_child(_soul_row())
-	if run.relics.is_empty():
-		status.add_child(UIKit.label("Nenhuma relíquia ainda", UIKit.NOTE, UIKit.MUTED))
-	for r in run.relics:
-		var icon := UIKit.icon(r, 42)
+## Canto do mapa: almas, óbolos, pontos, bolsos e baralho.
+func _status() -> Control:
+	var bar := UIKit.plate(560)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 5)
+	bar.add_child(col)
+	var top := _row(col, 14)
+	top.add_child(_soul_row())
+	top.add_child(_purse())
+	top.add_child(UIKit.label("%d pontos" % run.score, UIKit.BODY, UIKit.BONE))
+	var mid := _row(col, 5)
+	if run.relics.is_empty() and run.items.is_empty():
+		mid.add_child(UIKit.label("Bolsos vazios", UIKit.NOTE, UIKit.MUTED))
+	for r in run.relics + run.items:
+		var about: Dictionary = CharacterDB.RELICS.get(r, CharacterDB.ITEMS.get(r, {}))
+		var icon := UIKit.icon(r, 38 if run.relics.size() + run.items.size() < 12 else 29)
 		icon.mouse_filter = Control.MOUSE_FILTER_STOP
-		icon.tooltip_text = "%s: %s" % [CharacterDB.RELICS[r]["name"], CharacterDB.RELICS[r]["text"]]
-		status.add_child(icon)
-	var deck := UIKit.button("Ver baralho (%d)" % run.deck.size(), show_deck, 220)
-	deck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	status.add_child(deck)
+		icon.tooltip_text = "%s: %s" % [about["name"], about["text"]]
+		mid.add_child(icon)
+	var low := _row(col, 12)
+	var deck := UIKit.button("Baralho (%d)" % run.deck.size(), show_deck, 170)
+	deck.custom_minimum_size.y = 40
+	low.add_child(deck)
+	low.add_child(UIKit.label("%s   %s" % [_sins_text(run.sins), run.code()], UIKit.BODY, UIKit.MUTED))
+	return bar
 
 
 ## Seis caveiras em fila: acesas as almas que restam.
@@ -403,15 +385,16 @@ func show_deck() -> void:
 	var box := _page("", 8, CENTER, 0.62)
 	_heading(box, "Seu baralho")
 	var caption := _card_grid(box, run.deck, func(_i: int) -> void: pass)
-	if not run.relics.is_empty():
-		var row := _row(box, 14)
-		for r in run.relics:
-			var icon := UIKit.icon(r, 46)
+	if not (run.relics + run.items).is_empty():
+		var row := _row(box, 10)
+		for r in run.relics + run.items:
+			var about: Dictionary = CharacterDB.RELICS.get(r, CharacterDB.ITEMS.get(r, {}))
+			var icon := UIKit.icon(r, 44)
 			icon.mouse_filter = Control.MOUSE_FILTER_STOP
 			icon.focus_mode = Control.FOCUS_ALL
-			icon.pivot_offset = Vector2(23, 23)
+			icon.pivot_offset = Vector2(22, 22)
 			var read := func() -> void:
-				caption.text = "%s\n%s" % [CharacterDB.RELICS[r]["name"], CharacterDB.RELICS[r]["text"]]
+				caption.text = "%s\n%s" % [about["name"], about["text"]]
 				icon.scale = Vector2(1.25, 1.25)
 			var rest := func() -> void: icon.scale = Vector2.ONE
 			icon.mouse_entered.connect(read)
@@ -422,35 +405,43 @@ func show_deck() -> void:
 	box.add_child(UIKit.button("Voltar", show_path))
 
 
-func start_duel(enemy: String, kind: String) -> void:
-	Sfx.music("duelo" if kind == "duelo" else "chefe")
+func start_duel() -> void:
+	var enemy: String = run.here()["enemy"]
+	Sfx.music("duelo" if run.here()["kind"] == "duelo" else "chefe")
 	backdrop.go(Backdrop.PLACES[enemy], true)
 	var view := DuelScreen.new()
-	view.setup(run.make_duel(enemy), run.hero, enemy, run.rng.randi())
-	view.finished.connect(_on_duel_finished.bind(kind))
+	view.setup(run.make_duel(), run.hero, enemy, run.enemy_skill(enemy), run.rival_seed())
+	view.finished.connect(_on_duel_finished.bind(view))
 	_swap(view)
 
 
-func _on_duel_finished(won: bool, souls: int, kind: String) -> void:
+func _on_duel_finished(won: bool, view: DuelScreen) -> void:
 	if not won:
 		show_end(false)
 		return
-	run.after_victory(souls)
-	if kind == "chefe":
+	var paid := run.settle(view.duel)
+	if run.here()["kind"] == "chefe":
 		run.advance()
 		show_end(true)
 		return
-	show_reward(run.gain_relic() if kind == "elite" else "")
+	show_reward(paid)
 
 
-func show_reward(relic: String) -> void:
+func show_reward(paid: Dictionary) -> void:
 	Sfx.music("mapa")
-	var box := _page("", 8, CENTER, 0.5)
+	Sfx.play("coin")
+	var box := _page("", 6, CENTER, 0.5)
 	_heading(box, "O corpo ainda está quente")
-	var souls := _row(box, 14)
-	souls.add_child(UIKit.label("Você recupera o fôlego:", UIKit.NOTE, UIKit.BONE))
-	souls.add_child(_soul_row())
-	_relic_line(box, relic)
+	var gains := _row(box, 18)
+	gains.add_child(_soul_row())
+	gains.add_child(UIKit.icon("obolo", 32))
+	gains.add_child(_name("+%d" % paid["coins"], UIKit.BRASS))
+	gains.add_child(_name("+%d pontos" % paid["points"], UIKit.SOUL))
+	var why: Array[String] = []
+	for l: Array in paid["lines"]:
+		why.append("%s %d" % [l[0], l[1]])
+	box.add_child(UIKit.label(",  ".join(why), UIKit.NOTE, UIKit.BONE))
+	_relic_line(box, paid["relic"])
 	box.add_child(UIKit.label("Leve uma carta", UIKit.BODY, UIKit.BRASS))
 	_offer(box, run.reward_cards())
 	box.add_child(UIKit.button("Não levar nada", _next))
@@ -458,8 +449,8 @@ func show_reward(relic: String) -> void:
 
 func show_campfire() -> void:
 	var box := _side_panel("fogueira", RIGHT, "Fogueira", "O fogo não aquece, mas afasta o que anda lá fora.")
-	box.add_child(UIKit.button("Dormir: recupera %d almas" % RunState.HEAL_CAMPFIRE, func() -> void:
-		run.heal(RunState.HEAL_CAMPFIRE)
+	box.add_child(UIKit.button("Dormir: recupera %d almas" % run.campfire_heal(), func() -> void:
+		run.heal(run.campfire_heal())
 		_next(), 360))
 	var burn := UIKit.button("Queimar uma carta", show_burn, 360)
 	burn.disabled = not run.can_remove_card()
@@ -467,49 +458,25 @@ func show_campfire() -> void:
 
 
 func show_burn() -> void:
-	var box := _page("fogueira", 8, CENTER, 0.6)
-	_heading(box, "O que vai para o fogo?")
-	_card_grid(box, run.deck, func(i: int) -> void:
+	_pick_card("fogueira", "O que vai para o fogo?", run.deck, func(i: int) -> void:
 		run.deck.remove_at(i)
-		_next())
-	box.add_child(UIKit.button("Voltar", show_campfire))
+		_next(), show_campfire)
 
 
 func show_merchant() -> void:
-	var box := _side_panel("mercador", LEFT, "Vendedor de Almas", "“Não aceito ouro. Ouro não grita.”")
-	var relic := UIKit.button("Pagar 2 almas: uma relíquia", func() -> void:
-		run.souls -= 2
-		show_relic(run.gain_relic()), 360)
-	relic.disabled = run.souls <= 2 or run.relics.size() >= CharacterDB.RELICS.size()
-	box.add_child(relic)
-	var card := UIKit.button("Pagar 1 alma: 1 de 4 cartas", func() -> void:
-		run.souls -= 1
-		show_card_deal(), 360)
-	card.disabled = run.souls <= 1
-	box.add_child(card)
-	box.add_child(UIKit.button("Ir embora", _next, 360))
-
-
-func show_relic(relic: String) -> void:
-	var box := _page("mercador", 16, CENTER, 0.4)
-	_heading(box, "Negócio fechado")
-	_relic_line(box, relic)
-	box.add_child(UIKit.button("Seguir viagem", _next))
-
-
-func show_card_deal() -> void:
-	var box := _page("mercador", 14, CENTER, 0.5)
-	_heading(box, "Escolha uma carta")
-	_offer(box, run.reward_cards(4))
+	var box := _page("mercador", 7, CENTER, 0.55)
+	_fill_shop(box, 0, "“Não aceito ouro. Ouro não grita. Traga a moeda que fechou os olhos de alguém.”")
 
 
 func show_end(won: bool) -> void:
+	run_open = false
+	var result := Profile.close_run(run, won)
 	Sfx.music("menu" if won else "derrota")
 	Sfx.play("victory" if won else "defeat", 0.0, 0.0)
-	var box := _page("saloon" if won else "cemiterio", 12, CENTER, 0.42)
+	var box := _page("saloon" if won else "cemiterio", 8, CENTER, 0.42)
 	box.add_child(UIKit.label("O Barão caiu" if won else "Você virou munição", UIKit.SHOUT, UIKit.SOUL if won else UIKit.BLOOD))
 	var row := _row(box, 26)
-	var face := UIKit.portrait(run.hero, 320)
+	var face := UIKit.portrait(run.hero, 300)
 	if not won:
 		face.modulate = Color(0.72, 0.62, 0.68)
 	row.add_child(face)
@@ -517,10 +484,397 @@ func show_end(won: bool) -> void:
 	sheet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(sheet)
 	sheet.add_child(UIKit.print_label(str(CharacterDB.HEROES[run.hero]["ending"]) if won else CharacterDB.DEFEAT, 510))
-	box.add_child(UIKit.label("Etapas vencidas: %d de %d" % [run.stage, RunState.STAGES.size()], UIKit.BODY, UIKit.BRASS))
+	var points := _row(box, 18)
+	points.add_child(UIKit.label("%d pontos" % run.score, UIKit.TITLE, UIKit.BRASS))
+	var news: Array[String] = ["Noites vencidas: %d de %d, %s" % [run.stage, RunState.NIGHTS.size(), _sins_text(run.sins)]]
+	if result["record"]:
+		news.append("Novo recorde!")
+	elif result["place"] > 0:
+		news.append("%dº lugar nos seus recordes" % result["place"])
+	if Profile.streak > 1:
+		news.append("%d vitórias seguidas" % Profile.streak)
+	if result["unlocked"] > 0:
+		news.append("Pecado liberado: %s" % CharacterDB.SINS[result["unlocked"] - 1]["name"])
+	points.add_child(UIKit.label("\n".join(["%s" % news[0], ",  ".join(news.slice(1))]).strip_edges(), UIKit.BODY, UIKit.BONE))
 	var buttons := _row(box, 14)
 	buttons.add_child(UIKit.button("Nova jornada", show_heroes.bind(run.hero)))
-	buttons.add_child(UIKit.button("Menu", show_menu))
+	var share := UIKit.button("Copiar desafio: %s" % run.code(), func() -> void: pass, 360)
+	share.add_theme_font_override("font", UIKit.BODY_FONT)
+	share.add_theme_font_size_override("font_size", 22)
+	share.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set("Fiz %d pontos em Arcane Showdown. Tente me vencer: Desafios, código %s" % [run.score, run.code()])
+		share.text = "Copiado!")
+	buttons.add_child(share)
+	buttons.add_child(UIKit.button("Menu", show_menu, 160))
+
+
+## Sair no meio de uma jornada conta como derrota: a sequência de vitórias vale alguma coisa.
+func _abandon() -> void:
+	if run_open and (run.daily or not run.path.is_empty()):
+		Profile.close_run(run, false)
+	run_open = false
+
+
+func _quit() -> void:
+	_abandon()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_abandon()
+
+
+## Dificuldade: cada pecado se soma aos anteriores e paga mais pontos.
+func show_sins(hero: String) -> void:
+	sins_pick = mini(sins_pick, Profile.unlocked)
+	var box := _page("igreja", 8, CENTER, 0.55)
+	_heading(box, "Quantos pecados você carrega?", 560)
+	box.add_child(UIKit.label("Eles se somam. Cada um rende 15% a mais de pontos.", UIKit.NOTE, UIKit.BONE))
+	var row := _row(box, 8)
+	var list := _panel(box, 760, 3)
+	var go := UIKit.button("", func() -> void: start_run(hero, randi(), sins_pick), 340)
+	var lines: Array[Label] = []
+	for sin in CharacterDB.SINS:
+		var l := UIKit.label("", UIKit.BODY, UIKit.BONE)
+		l.custom_minimum_size = Vector2(690, 31)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lines.append(l)
+		list.add_child(l)
+	var marks: Array[Button] = []
+	var show := func() -> void:
+		for i in lines.size():
+			var on := i < sins_pick
+			var open := i < Profile.unlocked
+			lines[i].text = "%d. %s: %s" % [i + 1, CharacterDB.SINS[i]["name"], CharacterDB.SINS[i]["text"]] if open \
+				else "%d. Vença com %d para revelar." % [i + 1, i]
+			lines[i].add_theme_color_override("font_color", UIKit.BLOOD.lightened(0.2) if on else (UIKit.MUTED if open else Color("6b6070")))
+		for i in marks.size():
+			marks[i].set_pressed_no_signal(i == sins_pick)
+		go.text = "Entrar sem pecados" if sins_pick == 0 else ("Entrar com 1 pecado" if sins_pick == 1 else "Entrar com %d pecados" % sins_pick)
+	for i in CharacterDB.SINS.size() + 1:
+		var b := UIKit.button(str(i), func() -> void:
+			sins_pick = i
+			show.call(), 84)
+		b.toggle_mode = true
+		b.disabled = i > Profile.unlocked
+		if b.disabled:
+			b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_stylebox_override("focus", UIKit.frame("foco", Vector2(30, 20), Vector2(26, 7)))
+		marks.append(b)
+		row.add_child(b)
+	show.call()
+	box.add_child(_gap(2))
+	var buttons := _row(box, 14)
+	buttons.add_child(go)
+	buttons.add_child(UIKit.button("Voltar", show_heroes.bind(hero), 200))
+	marks[sins_pick].grab_focus.call_deferred(true)
+
+
+## Duas formas de competir sem internet: a jornada do dia e o código de um amigo.
+func show_challenges() -> void:
+	var box := _page("cemiterio", 12, CENTER, 0.5)
+	_heading(box, "Desafios")
+	var row := _row(box, 24)
+
+	var date := Profile.today()
+	var plan := RunState.daily_plan(date)
+	var used := Profile.daily_date == date
+	var day := _panel(row, 520, 7)
+	day.add_child(_name("O Ritual do Dia", UIKit.BRASS))
+	day.add_child(UIKit.face(plan["hero"], 130))
+	day.add_child(UIKit.label("%s, %s" % [CharacterDB.HEROES[plan["hero"]]["name"], ("com " if plan["sin"] > 0 else "") + _sins_text(plan["sin"])], UIKit.BODY))
+	day.add_child(UIKit.label("O mesmo mapa, os mesmos rivais e a mesma loja para todo mundo que jogar hoje. Só a primeira tentativa vale.",
+		UIKit.BODY, UIKit.MUTED, 440))
+	if used:
+		day.add_child(UIKit.label("Sua tentativa de hoje: %s" % ("%d pontos" % Profile.daily_score if Profile.daily_score >= 0 else "abandonada"),
+			UIKit.BODY, UIKit.SOUL, 440))
+	day.add_child(UIKit.button("Treinar de novo" if used else "Começar o Ritual", func() -> void:
+		if not used:
+			Profile.spend_daily(date)
+		start_run(plan["hero"], plan["seed"], plan["sin"], not used), 320))
+
+	var duel := _panel(row, 520, 7)
+	duel.add_child(_name("Código de um amigo", UIKit.BRASS))
+	duel.add_child(UIKit.label("Toda jornada tem um código, mostrado no mapa e no final. Quem digitar o mesmo código enfrenta o mesmo caminho, com o mesmo personagem. Vence quem fizer mais pontos.",
+		UIKit.BODY, UIKit.MUTED, 440))
+	var field := LineEdit.new()
+	field.placeholder_text = "10-ABCDEF"
+	field.max_length = 12
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.custom_minimum_size = Vector2(320, 54)
+	field.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	field.add_theme_font_override("font", UIKit.BODY_FONT)
+	field.add_theme_font_size_override("font_size", 32)
+	field.add_theme_stylebox_override("normal", UIKit.frame("tarja", Vector2(20, 20), Vector2(18, 6)))
+	field.add_theme_stylebox_override("focus", UIKit.frame("foco", Vector2(30, 20), Vector2(18, 6)))
+	duel.add_child(field)
+	var answer := UIKit.label("", UIKit.BODY, UIKit.BLOOD.lightened(0.15), 440)
+	answer.custom_minimum_size.y = 30
+	var go := func() -> void:
+		var found := RunState.read_code(field.text)
+		if found.is_empty():
+			answer.text = "Esse código não existe. Confira as letras."
+		else:
+			start_run(found["hero"], found["seed"], found["sin"])
+	field.text_submitted.connect(func(_t: String) -> void: go.call())
+	duel.add_child(UIKit.button("Aceitar o desafio", go, 320))
+	duel.add_child(answer)
+	box.add_child(UIKit.button("Voltar", show_menu))
+
+
+func _sins_text(n: int) -> String:
+	return "sem pecados" if n == 0 else ("1 pecado" if n == 1 else "%d pecados" % n)
+
+
+func show_records() -> void:
+	var box := _page("cemiterio", 10, CENTER, 0.55)
+	_heading(box, "Recordes")
+	var sheet := _panel(box, 1120, 4)
+	if Profile.table.is_empty():
+		sheet.add_child(UIKit.label("Nenhum nome gravado ainda. O primeiro pode ser o seu.", UIKit.BODY, UIKit.BONE, 900))
+	else:
+		var grid := GridContainer.new()
+		grid.columns = 6
+		grid.add_theme_constant_override("h_separation", 34)
+		grid.add_theme_constant_override("v_separation", 5)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		sheet.add_child(grid)
+		for title: String in ["", "Pontos", "Personagem", "Pecados", "Fim", "Código"]:
+			grid.add_child(UIKit.label(title, UIKit.NOTE, UIKit.BRASS))
+		for i in Profile.table.size():
+			var r := Profile.table[i]
+			var tint := UIKit.SOUL if r["won"] else UIKit.BONE
+			grid.add_child(_name("%d" % (i + 1), UIKit.BRASS))
+			grid.add_child(_name(str(r["score"]), tint))
+			for text: String in [str(CharacterDB.HEROES[r["hero"]]["name"]), str(r["sin"]),
+					"Venceu o Barão" if r["won"] else "Caiu na noite %d" % r["night"], str(r["code"])]:
+				grid.add_child(UIKit.label(text + ("  (do dia)" if r.get("daily", false) and text == r["code"] else ""), UIKit.BODY, tint))
+	box.add_child(UIKit.label("Jornadas: %d      Vitórias: %d      Vitórias seguidas: %d      Melhor sequência: %d" % [
+		Profile.runs, Profile.wins, Profile.streak, Profile.best_streak], UIKit.BODY, UIKit.BRASS))
+	box.add_child(UIKit.button("Voltar", show_menu))
+
+
+## Quem espera na parada, quanto aguenta e o que ela paga.
+func _describe_stop(info: Control, night: int, lane: int) -> void:
+	for c in info.get_children():
+		info.remove_child(c)
+		c.queue_free()
+	var node: Dictionary = run.map[night][lane]
+	var kind: String = node["kind"]
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 1)
+	info.add_child(col)
+	var tint := UIKit.BRASS
+	if kind in ["elite", "chefe"]:
+		tint = UIKit.BLOOD.lightened(0.15)
+	elif kind == "mercador":
+		tint = UIKit.ARCANE
+	var top := _row(col, 14)
+	var lines: Array[String] = []
+	if node.has("enemy"):
+		var id: String = node["enemy"]
+		var e: Dictionary = CharacterDB.ENEMIES[id]
+		top.add_child(_name(str(e["name"])))
+		var count := HBoxContainer.new()
+		count.add_theme_constant_override("separation", 1)
+		for i in run.enemy_souls(id, night):
+			count.add_child(UIKit.icon("caveira", 26, UIKit.SOUL))
+		top.add_child(count)
+		top.add_child(UIKit.label("Revanche" if run.is_rematch(id) else KIND_NAMES[kind], UIKit.NOTE, tint))
+		lines.append(str(e["hint"]) + (" Voltou da cova mais forte." if run.is_rematch(id) else ""))
+		var coins: int = RunState.COINS[kind] + (RunState.REMATCH_COINS if run.is_rematch(id) else 0)
+		match kind:
+			"duelo": lines.append("Prêmio: uma carta e %d óbolos" % coins)
+			"elite": lines.append("Prêmio: uma relíquia, uma carta e %d óbolos" % coins)
+			_: lines.append("Prêmio: todas as almas da cidade")
+	elif kind == "fogueira":
+		top.add_child(_name(KIND_NAMES[kind]))
+		lines.append("Recupere almas ou queime uma carta.")
+	else:
+		top.add_child(_name(KIND_NAMES[kind]))
+		lines.append("Cartas, relíquias, itens, cura e forja. Paga-se em óbolos.")
+	for i in lines.size():
+		col.add_child(UIKit.label(lines[i], UIKit.BODY, UIKit.SOUL if i == 1 else UIKit.BONE, 590))
+
+
+func _enter_stop(lane: int) -> void:
+	var node := run.enter(lane)
+	match node["kind"]:
+		"fogueira": show_campfire()
+		"mercador":
+			run.open_shop()
+			show_merchant()
+		_: start_duel()
+
+
+func _purse() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.add_child(UIKit.icon("obolo", 32))
+	row.add_child(_name(str(run.coins), UIKit.BRASS))
+	return row
+
+
+## Escolher uma carta do baralho para fazer algo com ela.
+func _pick_card(place: String, title: String, ids: Array[String], on_pick: Callable, back: Callable) -> void:
+	var box := _page(place, 8, CENTER, 0.6)
+	_heading(box, title)
+	_card_grid(box, ids, on_pick)
+	box.add_child(UIKit.button("Voltar", back))
+
+
+## Monta a carroça de novo a cada negócio, sem trocar de tela. at: mercadoria que fica em foco.
+func _fill_shop(box: Control, at: int, line: String) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	_heading(box, "Vendedor de Almas")
+	var wallet := _row(box, 18)
+	wallet.add_child(_purse())
+	wallet.add_child(_soul_row())
+	wallet.add_child(UIKit.label("Bolso: %d de %d itens" % [run.items.size(), RunState.MAX_ITEMS], UIKit.BODY, UIKit.BONE))
+	var caption := UIKit.label(line, UIKit.BODY, UIKit.BONE, 1080)
+	caption.custom_minimum_size.y = 52
+	var wares: Array[Button] = []
+	var shelf := _row(box, 10)
+	var small := _row(box, 10)
+	for i in run.stock.size():
+		var offer := run.stock[i]
+		var id: String = offer["id"]
+		var about: Dictionary = CharacterDB.RELICS.get(id, CharacterDB.ITEMS.get(id, {}))
+		var title: String = about.get("name", "")
+		var text: String = about.get("text", "")
+		var pic: Control
+		var box_size := Vector2(152, 128)
+		match offer["type"]:
+			"carta":
+				title = CardDB.title(id)
+				text = "%s. %s" % [CardDB.SUIT_NAMES[CardDB.suit(id)], CardDB.text(id).replace("\n", ". ")]
+				if CardDB.is_forged(id):
+					text += " Forjada: +1 de calibre."
+				pic = CardFace.new(CardArt.face(id))
+				box_size = Vector2(158, 236)
+			"reliquia":
+				text = "Relíquia. " + text
+				pic = UIKit.icon(id, 104)
+				box_size = Vector2(178, 236)
+			"item":
+				text = "Item de uma vez só. " + text
+				pic = UIKit.icon(id, 56)
+		var sold: bool = offer.get("sold", false)
+		var deny := "Já está com você." if sold else ("Seu bolso está cheio." if offer["type"] == "item" and run.items.size() >= RunState.MAX_ITEMS else "Faltam óbolos.")
+		wares.append(_ware(small if offer["type"] == "item" else shelf, pic, box_size,
+			"" if offer["type"] == "carta" else title, run.price(offer["base"]), run.can_buy(offer), sold,
+			func() -> void: caption.text = "%s\n%s" % [title, text],
+			func() -> void:
+				if run.buy(offer):
+					Sfx.play("coin")
+					_fill_shop(box, i, "%s agora é seu. Ele sorri com dentes que não são dele." % title)
+				else:
+					Sfx.play("clash", -10.0)
+					caption.text = deny))
+	var n := run.stock.size()
+	for s: Array in [["curar", "caveira", "Costurar a alma", "Recupera 2 almas agora.", "Suas almas estão inteiras."],
+			["forja", "forja", "Forjar uma carta", "Uma carta sua ganha +1 de calibre para sempre.", "Todas as suas cartas já foram forjadas."],
+			["fogo", "fogueira", "Queimar uma carta", "Tira uma carta do seu baralho.", "Seu baralho já está no mínimo de %d cartas." % RunState.MIN_DECK]]:
+		var service: String = s[0]
+		var cost := run.price(RunState.SERVICES[service])
+		var tint: Color = {"curar": UIKit.SOUL, "forja": Color.WHITE, "fogo": Color("e39a55")}[service]
+		wares.append(_ware(small, UIKit.icon(s[1], 56, tint), Vector2(152, 128), s[2], cost, run.can_serve(service), false,
+			func() -> void: caption.text = "%s\n%s" % [s[2], s[3]],
+			func() -> void:
+				if not run.can_serve(service):
+					Sfx.play("clash", -10.0)
+					caption.text = "Faltam óbolos." if run.coins < cost else s[4]
+				elif service == "curar":
+					run.pay_service(service)
+					run.heal(2)
+					Sfx.play("coin")
+					_fill_shop(box, n, "A agulha entra fria. Duas almas voltam a brilhar.")
+				else:
+					_serve_card(service)))
+	box.add_child(caption)
+	var row := _row(box, 12)
+	var sell := UIKit.button("Vender 1 alma por %d" % RunState.SOUL_WORTH, func() -> void:
+		run.sell_soul()
+		Sfx.play("soul")
+		_fill_shop(box, at, "Ele guarda sua alma num frasco e conta as moedas duas vezes."), 290)
+	sell.disabled = not run.can_sell_soul()
+	row.add_child(sell)
+	var again := UIKit.button("Outras mercadorias: %d" % run.price(RunState.RESTOCK_PRICE), func() -> void:
+		run.restock()
+		Sfx.play("card")
+		_fill_shop(box, 0, "Ele revira a carroça. Alguma coisa lá dentro revira de volta."), 290)
+	again.disabled = not run.can_restock()
+	row.add_child(again)
+	row.add_child(UIKit.button("Ir embora", _next, 200))
+	wares[at].grab_focus.call_deferred(true)
+	caption.set_deferred("text", line)
+
+
+## Forja e fogo pedem uma carta. Só cobra depois da escolha.
+func _serve_card(service: String) -> void:
+	if service == "fogo":
+		_pick_card("mercador", "Qual carta ele leva?", run.deck, func(i: int) -> void:
+			run.pay_service(service)
+			run.deck.remove_at(i)
+			show_merchant(), show_merchant)
+		return
+	var able := run.forgeable()
+	var ids: Array[String] = []
+	for i in able:
+		ids.append(run.deck[i])
+	_pick_card("mercador", "Qual carta vai para a bigorna?", ids, func(i: int) -> void:
+		run.pay_service(service)
+		run.forge(able[i])
+		Sfx.play("reload")
+		show_merchant(), show_merchant)
+
+
+## Mercadoria: figura, nome e preço. Sem dinheiro ela fica apagada, mas ainda dá para ler.
+func _ware(parent: Control, pic: Control, box_size: Vector2, title: String, cost: int, able: bool, sold: bool,
+		on_look: Callable, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = box_size
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, UIKit.frame("tarja", Vector2(20, 20), Vector2(10, 8)))
+	b.mouse_entered.connect(func() -> void: b.grab_focus(true))
+	b.focus_entered.connect(on_look)
+	b.pressed.connect(on_press)
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 1)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(col)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(pic)
+	if title != "":
+		var l := UIKit.label(title, UIKit.BODY, UIKit.BONE, int(box_size.x) - 16)
+		l.add_theme_font_override("font", UIKit.TITLE_FONT)
+		l.add_theme_font_size_override("font_size", 25 if box_size.y > 200 else 19)
+		col.add_child(l)
+	var tag := HBoxContainer.new()
+	tag.alignment = BoxContainer.ALIGNMENT_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_constant_override("separation", 4)
+	col.add_child(tag)
+	if sold:
+		tag.add_child(UIKit.label("Vendido", UIKit.NOTE, UIKit.MUTED))
+	else:
+		tag.add_child(UIKit.icon("obolo", 24))
+		var value := _name(str(cost), UIKit.BRASS if able else UIKit.BLOOD)
+		value.add_theme_font_size_override("font_size", 25)
+		tag.add_child(value)
+	if pic is CardFace:
+		(pic as CardFace).lively = not sold
+		(pic as CardFace).dim = 0.0 if able else (1.0 if sold else 0.6)
+	elif not able:
+		pic.modulate = Color(0.45, 0.42, 0.48) if not sold else Color(0.2, 0.18, 0.22)
+	parent.add_child(b)
+	return b
 
 
 # --- Apoio ---
@@ -549,8 +903,14 @@ func _swap(next: Control) -> void:
 
 ## Toda tela abre com um controle em foco, para jogar sem mouse.
 func _focus_first() -> void:
+	if screen is TrailMap:
+		(screen as TrailMap).focus_stop()
+		return
+	var owner_now := get_viewport().gui_get_focus_owner()
+	if owner_now and screen.is_ancestor_of(owner_now):
+		return
 	for b: Button in screen.find_children("*", "Button", true, false):
-		if not b.disabled:
+		if not b.disabled and b.focus_mode == Control.FOCUS_ALL:
 			b.grab_focus(true)
 			return
 

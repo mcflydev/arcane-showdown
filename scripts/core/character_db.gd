@@ -55,14 +55,42 @@ const ENEMIES := {
 }
 
 const RELICS := {
-	"dado": {"name": "Dado de Osso", "text": "Comece cada duelo com +2 Cinzas."},
-	"ferradura": {"name": "Ferradura Torta", "text": "Você vence empates de mesmo naipe e calibre."},
-	"frasco": {"name": "Frasco de Lágrimas", "text": "Recupera 1 alma a mais depois de cada duelo."},
-	"dente": {"name": "Dente do Enforcado", "text": "Na primeira perda de cada duelo, perde 1 alma a menos."},
-	"estrela": {"name": "Estrela do Xerife Morto", "text": "Suas cartas de Chumbo têm +1 de calibre."},
-	"vela": {"name": "Vela Negra", "text": "Suas cartas de Praga têm +1 de calibre."},
-	"mortalha": {"name": "Mortalha Santa", "text": "Suas cartas de Sudário têm +1 de calibre."},
+	"dado": {"name": "Dado de Osso", "price": 13, "text": "Comece cada duelo com +2 Cinzas."},
+	"ferradura": {"name": "Ferradura Torta", "price": 12, "text": "Você vence empates de mesmo naipe e calibre."},
+	"frasco": {"name": "Frasco de Lágrimas", "price": 13, "text": "Recupera 1 alma a mais depois de cada duelo."},
+	"dente": {"name": "Dente do Enforcado", "price": 15, "text": "Na primeira perda de cada duelo, perde 1 alma a menos."},
+	"estrela": {"name": "Estrela do Xerife Morto", "price": 11, "text": "Suas cartas de Chumbo têm +1 de calibre."},
+	"vela": {"name": "Vela Negra", "price": 11, "text": "Suas cartas de Praga têm +1 de calibre."},
+	"mortalha": {"name": "Mortalha Santa", "price": 11, "text": "Suas cartas de Sudário têm +1 de calibre."},
+	"luva": {"name": "Luva do Trapaceiro", "price": 12, "text": "Subir a Aposta custa 1 Cinza a menos."},
+	"relogio": {"name": "Relógio Parado", "price": 9, "text": "A meia-noite não aumenta as almas que você perde."},
+	"pena": {"name": "Pena de Corvo", "price": 11, "text": "Vencer pelo calibre rende +2 Cinzas."},
+	"anel": {"name": "Anel da Viúva", "price": 16, "text": "Sua primeira vitória em cada duelo arranca 1 alma a mais."},
+	"chave": {"name": "Chave do Ossuário", "price": 8, "text": "Tudo na carroça do vendedor custa 2 óbolos a menos."},
+	"bolsa": {"name": "Bolsa de Pele", "price": 10, "text": "Ganha 3 óbolos a mais em cada vitória."},
+	"coracao": {"name": "Coração de Reserva", "price": 17, "text": "Uma única vez, volte da morte com 2 almas."},
 }
+
+## Itens de uma vez só. Ficam no bolso e são usados durante o duelo.
+const ITEMS := {
+	"uisque": {"name": "Uísque de Defunto", "price": 4, "text": "Ganha 3 Cinzas na hora."},
+	"agua": {"name": "Água Benta Vencida", "price": 6, "text": "Recupera 2 almas na hora."},
+	"polvora": {"name": "Pólvora de Osso", "price": 5, "text": "Se vencer esta rodada, arranca 1 alma a mais."},
+	"sal": {"name": "Círculo de Sal", "price": 5, "text": "Se perder esta rodada, perde 2 almas a menos."},
+	"espelho": {"name": "Espelho Rachado", "price": 6, "text": "Mostra o naipe que o rival vai jogar nesta rodada."},
+	"manga": {"name": "Carta na Manga", "price": 3, "text": "Troca a sua mão inteira por cartas novas."},
+}
+
+## Dificuldades que se somam: jogar no terceiro pecado liga os três primeiros.
+const SINS: Array[Dictionary] = [
+	{"name": "Gula", "text": "Descanso e vitória devolvem 1 alma a menos."},
+	{"name": "Avareza", "text": "O vendedor cobra 2 óbolos a mais por tudo."},
+	{"name": "Inveja", "text": "Os rivais começam com +2 Cinzas."},
+	{"name": "Preguiça", "text": "A meia-noite chega duas rodadas antes."},
+	{"name": "Ira", "text": "Rivais de elite têm 1 alma a mais."},
+	{"name": "Luxúria", "text": "Você começa a jornada com 1 alma a menos."},
+	{"name": "Soberba", "text": "O Barão recarrega com 1 alma a mais."},
+]
 
 ## Páginas da Gazeta, na abertura. Na história, o duelo se chama Ritual.
 const INTRO: Array[Dictionary] = [

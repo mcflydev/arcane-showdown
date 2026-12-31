@@ -3,7 +3,7 @@ extends Node
 ## Toca efeitos e música. Sem instância (testes de regra), as chamadas não fazem nada.
 
 const EFFECTS: Array[String] = ["shot", "curse", "shroud", "clash", "cylinder", "reload", "soul",
-	"click", "power", "bell", "heart", "victory", "defeat"]
+	"click", "coin", "step", "power", "bell", "heart", "victory", "defeat"]
 const SUIT_HITS: Array[String] = ["shot", "curse", "shroud"]
 ## Volume de cada música, em decibéis: iguala as gravações e deixa os efeitos na frente.
 const MUSIC := {"menu": -6.0, "mapa": -6.0, "duelo": -9.0, "chefe": -9.0, "derrota": -3.0}

@@ -775,6 +775,168 @@ vec2 map(vec3 p) {
 	U(d, max(abs(length(p.xy) - 0.62) - 0.02, abs(p.z) - 0.57), NIGHT);
 	U(d, box(p - vec3(0.0, 0.0, 0.7), vec3(0.24, 0.05, 0.08), 0.0), NIGHT);
 	U(d, cyl(p.xzy + vec3(0.0, 0.3, 0.0), 1.7, 0.05), HOLE);
+#elif WHO == 55
+	// Luva do Trapaceiro, com um ás escondido.
+	q = p - vec3(0.0, -0.1, 0.0);
+	hand(e, (q - vec3(0.0, 0.15, 0.0)) * 0.72, LEATHER, 0.15);
+	join(d, e, 0.72);
+	U(d, cyl((q - vec3(0.0, -0.75, 0.0)) * vec3(1.0, 1.0, 1.3), 0.52, 0.5) - 0.05, LEATHER);
+	U(d, cyl((q - vec3(0.0, -1.25, 0.0)) * vec3(1.0, 1.0, 1.3), 0.62, 0.12) - 0.05, RED);
+	h = q - vec3(0.55, -0.75, 0.55);
+	h.xy = rot(h.xy, -0.4);
+	U(d, box(h, vec3(0.34, 0.5, 0.04), 0.03), BONE);
+	U(d, box(vec3(rot(h.xy, 0.785), h.z - 0.05), vec3(0.13, 0.13, 0.03), 0.01), RED);
+#elif WHO == 56
+	// Relógio parado.
+	q = p - vec3(0.0, -0.25, 0.0);
+	U(d, cyl(q.xzy, 1.25, 0.24) - 0.05, GOLD);
+	U(d, cyl(q.xzy - vec3(0.0, 0.26, 0.0), 1.05, 0.05), BONE);
+	U(d, tap(q, vec3(0.0, 0.0, 0.36), vec3(0.0, 0.8, 0.36), 0.09, 0.05), HOLE);
+	U(d, tap(q, vec3(0.0, 0.0, 0.36), vec3(0.09, 0.5, 0.36), 0.12, 0.08), RED);
+	for (int i = 0; i < 12; i++) {
+		float a = float(i) * 0.5236;
+		U(d, sph(q - vec3(cos(a) * 0.86, sin(a) * 0.86, 0.32), i % 3 == 0 ? 0.1 : 0.055), HOLE);
+	}
+	U(d, cyl(q - vec3(0.0, 1.45, 0.0), 0.16, 0.16), GOLD);
+	U(d, tor((q - vec3(0.0, 1.82, 0.0)).xzy, 0.24, 0.07), GOLD);
+#elif WHO == 57
+	// Pena de corvo.
+	q = p;
+	q.xy = rot(q.xy, 0.55);
+	v = length((q.xy - vec2(0.0, 0.35)) * vec2(2.5, 0.86)) - 1.2;
+	v += 0.07 * abs(sin(q.y * 7.0 - abs(q.x) * 6.0));
+	U(d, max(v * 0.36, abs(q.z) - 0.12), PURPLE);
+	U(d, tap(q, vec3(0.0, -1.75, 0.0), vec3(0.0, 1.45, 0.05), 0.09, 0.04), BONE);
+	U(d, sph(q - vec3(0.0, -1.75, 0.0), 0.15), FIRE_RED);
+#elif WHO == 58
+	// Anel da viúva.
+	q = p - vec3(0.0, -0.45, 0.0);
+	q.yz = rot(q.yz, 0.35);
+	U(d, tor(q.xzy, 1.0, 0.2), GOLD);
+	skull(e, (p - vec3(0.0, 0.9, 0.1)) * 1.35, FIRE_RED);
+	join(d, e, 1.35);
+	U(d, tap(mx(p), vec3(0.45, 0.2, 0.0), vec3(0.8, 0.3, 0.2), 0.2, 0.12), GOLD);
+#elif WHO == 59
+	// Chave do ossuário.
+	q = p;
+	q.xy = rot(q.xy, -0.6);
+	U(d, tap(q, vec3(0.0, -1.6, 0.0), vec3(0.0, 0.6, 0.0), 0.16, 0.16), STEEL);
+	U(d, box(q - vec3(0.38, -1.4, 0.0), vec3(0.32, 0.14, 0.1), 0.03), STEEL);
+	U(d, box(q - vec3(0.3, -0.95, 0.0), vec3(0.24, 0.12, 0.1), 0.03), STEEL);
+	U(d, cyl(q - vec3(0.0, 0.45, 0.0), 0.28, 0.08) - 0.03, GOLD);
+	h = q - vec3(0.0, 1.1, 0.0);
+	h.xy = rot(h.xy, 0.6);
+	skull(e, h * 1.35, FIRE_CYAN);
+	join(d, e, 1.35);
+#elif WHO == 60
+	// Bolsa de pele costurada.
+	q = p - vec3(0.0, -0.45, 0.0);
+	v = smin(ell(q, vec3(1.25, 1.1, 0.95)), cyl(q - vec3(0.0, 1.2, 0.0), 0.42 + 0.06 * sin(atan(q.x, q.z) * 8.0), 0.35), 0.45);
+	U(d, v * 0.8, ELF);
+	U(d, tor(q - vec3(0.0, 1.0, 0.0), 0.5, 0.11), RED);
+	U(d, tap(q, vec3(-0.55, 0.35, 0.78), vec3(0.5, -0.45, 0.85), 0.045, 0.045), HOLE);
+	for (int i = 0; i < 4; i++) {
+		float x = -0.42 + float(i) * 0.28;
+		U(d, tap(q, vec3(x - 0.08, 0.1 - x * 0.76, 0.93), vec3(x + 0.12, 0.3 - x * 0.76, 0.9), 0.045, 0.045), HOLE);
+	}
+	U(d, cyl((q - vec3(1.0, -0.95, 0.7)).xzy, 0.36, 0.07), GOLD);
+	U(d, cyl(q - vec3(-0.95, -1.0, 0.75), 0.38, 0.09), GOLD);
+#elif WHO == 61
+	// Coração de reserva, com válvulas de metal.
+	q = p - vec3(0.0, -0.1, 0.0);
+	q.xy = rot(q.xy, 0.18);
+	v = smin(ell(mx(q) - vec3(0.45, 0.35, 0.0), vec3(0.72, 0.75, 0.68)), tap(q, vec3(0.0, 0.1, 0.0), vec3(0.0, -1.25, 0.1), 0.85, 0.16), 0.3);
+	U(d, v, RED);
+	U(d, tap(q, vec3(-0.25, 0.7, 0.0), vec3(-0.5, 1.6, 0.0), 0.24, 0.2), STEEL);
+	U(d, tap(q, vec3(0.35, 0.7, 0.0), vec3(0.3, 1.45, 0.0), 0.2, 0.2), STEEL);
+	U(d, tap(q, vec3(0.3, 1.45, 0.0), vec3(0.95, 1.5, 0.0), 0.2, 0.17), STEEL);
+	U(d, tor((q - vec3(-0.35, 1.05, 0.0)), 0.25, 0.08), GOLD);
+	U(d, tap(q, vec3(-0.5, 0.2, 0.62), vec3(0.45, -0.35, 0.62), 0.06, 0.05), FIRE_RED);
+	U(d, tap(q, vec3(0.05, -0.1, 0.72), vec3(0.15, -0.8, 0.45), 0.05, 0.04), FIRE_RED);
+#elif WHO == 62
+	// Uísque de defunto.
+	q = p - vec3(0.0, -0.25, 0.0);
+	v = smin(box(q - vec3(0.0, -0.35, 0.0), vec3(0.78, 1.0, 0.5), 0.2), cyl(q - vec3(0.0, 1.0, 0.0), 0.24, 0.45), 0.35);
+	U(d, v, LEATHER);
+	U(d, cyl(q - vec3(0.0, 1.55, 0.0), 0.21, 0.2) - 0.03, WOOD);
+	U(d, tor(q - vec3(0.0, 1.25, 0.0), 0.25, 0.08), GOLD);
+	U(d, box(q - vec3(0.0, -0.45, 0.48), vec3(0.6, 0.55, 0.06), 0.03), BONE);
+	U(d, box(vec3(rot(q.xy - vec2(0.0, -0.45), 0.785), q.z - 0.56), vec3(0.42, 0.08, 0.03), 0.01), HOLE);
+	U(d, box(vec3(rot(q.xy - vec2(0.0, -0.45), -0.785), q.z - 0.56), vec3(0.42, 0.08, 0.03), 0.01), HOLE);
+#elif WHO == 63
+	// Água benta vencida.
+	q = p - vec3(0.0, -0.15, 0.0);
+	v = tap(q, vec3(0.0, -1.1, 0.0), vec3(0.0, 0.3, 0.0), 0.68, 0.3);
+	U(d, smin(v, cyl(q - vec3(0.0, 0.8, 0.0), 0.2, 0.4), 0.2), CYAN);
+	U(d, tor(q - vec3(0.0, 0.62, 0.0), 0.27, 0.08), GOLD);
+	cross3(e, (q - vec3(0.0, -0.95, 0.68)) * 1.1, GOLD);
+	join(d, e, 1.1);
+	U(d, sph(q - vec3(0.0, 1.35, 0.0), 0.24), GOLD);
+	U(d, flame(q, vec3(0.0, 1.45, 0.0), 0.5, 0.14), FIRE_CYAN);
+#elif WHO == 64
+	// Pólvora de osso: chifre com pavio.
+	U(d, horn(p, vec3(-1.15, 0.75, 0.0), vec3(-0.3, -1.7, 0.2), vec3(1.45, 0.55, 0.0), 0.72) * 0.85, BONE);
+	U(d, sph(p - vec3(-1.18, 0.85, 0.0), 0.66), GOLD);
+	U(d, cyl(p - vec3(-1.22, 1.4, 0.0), 0.2, 0.2), STEEL);
+	U(d, tap(p, vec3(-0.75, -0.2, 0.6), vec3(-0.15, -0.75, 0.6), 0.1, 0.1), RED);
+	U(d, flame(p, vec3(1.42, 0.5, 0.0), 0.95, 0.27), FIRE_GOLD);
+#elif WHO == 65
+	// Espelho rachado.
+	q = p - vec3(0.0, 0.4, 0.0);
+	U(d, max(length(q.xy * vec2(1.15, 0.95)) - 1.2, abs(q.z) - 0.16) * 0.85, GOLD);
+	U(d, max(length(q.xy * vec2(1.15, 0.95)) - 0.95, abs(q.z - 0.14) - 0.08) * 0.85, CYAN);
+	U(d, tap(q, vec3(-0.15, 0.15, 0.24), vec3(-0.65, 0.75, 0.24), 0.05, 0.02), HOLE);
+	U(d, tap(q, vec3(-0.15, 0.15, 0.24), vec3(0.65, 0.45, 0.24), 0.05, 0.02), HOLE);
+	U(d, tap(q, vec3(-0.15, 0.15, 0.24), vec3(0.2, -0.85, 0.24), 0.05, 0.02), HOLE);
+	U(d, tap(q, vec3(-0.15, 0.15, 0.24), vec3(-0.72, -0.4, 0.24), 0.05, 0.02), HOLE);
+	U(d, ell(mx(q) - vec3(0.3, 0.02, 0.23), vec3(0.14, 0.09, 0.06)), FIRE_PURPLE);
+	U(d, tap(p, vec3(0.0, -0.9, 0.0), vec3(0.0, -1.9, 0.0), 0.2, 0.17), WOOD);
+	U(d, sph(p - vec3(0.0, -0.85, 0.0), 0.27), GOLD);
+#elif WHO == 66
+	// Carta na manga.
+	for (int i = 0; i < 3; i++) {
+		h = p - vec3(0.0, -1.1, 0.12 * float(i));
+		h.xy = rot(h.xy, 0.5 - 0.5 * float(i));
+		U(d, box(h - vec3(0.0, 1.5, 0.0), vec3(0.58, 0.88, 0.035), 0.03), BONE);
+		U(d, box(vec3(rot(h.xy - vec2(0.0, 1.6), 0.785), h.z - 0.05), vec3(0.23, 0.23, 0.03), 0.01), i == 1 ? HOLE : RED);
+	}
+	U(d, tap(p, vec3(0.0, -2.2, 0.15), vec3(0.0, -0.75, 0.15), 0.95, 0.72), PURPLE);
+	U(d, tor(p - vec3(0.0, -0.62, 0.15), 0.72, 0.13), GOLD);
+#elif WHO == 67
+	// Círculo de sal com uma vela no meio.
+	q = p - vec3(0.0, -0.6, 0.0);
+	q.yz = rot(q.yz, -0.75);
+	float a = atan(q.x, q.z);
+	U(d, tor(q, 1.45, 0.17) + 0.05 * noise3(p * 9.0), CLOTH);
+	for (int i = 0; i < 5; i++) {
+		float b = float(i) * 1.2566;
+		float c = b + 2.5133;
+		U(d, tap(q, vec3(sin(b), 0.0, cos(b)) * 1.4, vec3(sin(c), 0.0, cos(c)) * 1.4, 0.08, 0.08), CLOTH);
+	}
+	U(d, tap(p, vec3(0.0, -0.6, 0.2), vec3(0.0, 0.4, 0.2), 0.27, 0.24), RED);
+	U(d, flame(p, vec3(0.0, 0.55, 0.2), 1.0, 0.27), FIRE_PURPLE);
+#elif WHO == 68
+	// Óbolo: a moeda dos olhos dos mortos.
+	q = p;
+	q.xz = rot(q.xz, 0.3);
+	U(d, cyl(q.xzy, 1.6, 0.16) - 0.06, GOLD);
+	U(d, tor(q.xzy - vec3(0.0, 0.2, 0.0), 1.38, 0.08), GOLD);
+	skull(e, (q - vec3(0.0, 0.05, -0.12)) * 1.12, 0.0);
+	U(d, e.x / 1.12, e.y == BONE ? GOLD : e.y);
+#elif WHO == 69
+	// Martelo e bigorna.
+	q = p - vec3(0.0, -0.75, 0.0);
+	v = box(q - vec3(0.0, 0.35, 0.0), vec3(1.05, 0.28, 0.5), 0.08);
+	v = min(v, tap(q, vec3(-0.9, 0.38, 0.0), vec3(-1.75, 0.5, 0.0), 0.25, 0.05));
+	v = smin(v, box(q - vec3(0.0, -0.2, 0.0), vec3(0.42, 0.4, 0.36), 0.05), 0.2);
+	v = smin(v, box(q - vec3(0.0, -0.75, 0.0), vec3(0.85, 0.2, 0.5), 0.06), 0.15);
+	U(d, v, STEEL);
+	h = p - vec3(0.45, 0.95, 0.3);
+	h.xy = rot(h.xy, 0.6);
+	U(d, box(h, vec3(0.62, 0.3, 0.3), 0.06), GOLD);
+	U(d, tap(h, vec3(0.0, -0.2, 0.0), vec3(0.0, 1.0, 0.0), 0.0, 0.0) + 0.0, WOOD);
+	U(d, tap(h, vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 0.0), 0.12, 0.13), WOOD);
+	U(d, sph(p - vec3(-0.15, 0.1, 0.5), 0.17), FIRE_GOLD);
 #elif WHO == 54
 	skull(d, p, 0.0);
 #endif

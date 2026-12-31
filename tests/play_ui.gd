@@ -1,24 +1,30 @@
 extends SceneTree
 ## Joga jornadas inteiras apertando os botões de verdade e salva imagens das telas.
-## Rodar: godot --path . --windowed --resolution 1280x720 --audio-driver Dummy --script res://tests/play_ui.gd -- <pasta> <personagem>
+## Rodar: godot --path . --windowed --resolution 1280x720 --audio-driver Dummy --script res://tests/play_ui.gd -- <pasta> <personagem> [semente]
+## Joga 6 jornadas. Com uma semente, joga outras 6 sem fotografar.
 
 var out := ""
 var hero := "pistoleiro"
 var shots := {}
 var main: Control
 var rng := RandomNumberGenerator.new()
+var used := 0
+var quiet := false
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
 	hero = args[1]
-	rng.seed = hash(hero)
-	seed(hash(hero))
+	quiet = args.size() > 2
+	rng.seed = hash(hero + ("" if not quiet else args[2]))
+	seed(rng.seed)
 	_run()
 
 
 func _run() -> void:
+	Profile.path = "user://teste_jogo_%s%s.cfg" % [hero, quiet]
+	DirAccess.remove_absolute(Profile.path)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await _wait(0.3)
@@ -29,11 +35,16 @@ func _run() -> void:
 	await _shot("historia")
 	main.show_heroes()
 	await _shot("personagens")
-	Engine.time_scale = 16.0
+	main.show_challenges()
+	await _shot("desafios")
+	main.show_sins(hero)
+	await _shot("pecados")
+	Engine.time_scale = 20.0
 	var wins := 0
 	var duels := 0
-	for n in 12:
-		main.start_run(hero, rng.randi())
+	var last_duel: DuelScreen
+	for n in 6:
+		main.start_run(hero, rng.randi(), n % 4)
 		var steps := 0
 		while steps < 600:
 			steps += 1
@@ -42,9 +53,21 @@ func _run() -> void:
 				var d: DuelScreen = main.screen
 				if d.busy:
 					continue
-				if d.duel.round_n == 1:
+				if d.duel.round_n == 1 and d != last_duel:
+					last_duel = d
 					duels += 1
 				await _play_round(d)
+				continue
+			if main.screen is TrailMap:
+				var map: TrailMap = main.screen
+				if map.busy:
+					continue
+				await _shot("mapa_%d" % main.run.stage)
+				if rng.randf() < 0.1:
+					main.show_deck()
+					continue
+				var lanes: Array[int] = main.run.options()
+				(map.stops["%d/%d" % [main.run.stage, lanes[rng.randi_range(0, lanes.size() - 1)]]] as Button).pressed.emit()
 				continue
 			var name := _screen_name()
 			await _shot(name)
@@ -57,7 +80,11 @@ func _run() -> void:
 				buttons = buttons.filter(func(b: Button) -> bool: return b.text != "Voltar" and not b.text.begins_with("Ver baralho") or rng.randf() < 0.1)
 			assert(not buttons.is_empty())
 			buttons[rng.randi_range(0, buttons.size() - 1)].pressed.emit()
-	print("%s: 12 jornadas, %d duelos, %d vitórias. Telas: %s" % [hero, duels, wins, ", ".join(shots.keys())])
+	main.show_records()
+	await _shot("recordes")
+	main.show_menu()
+	DirAccess.remove_absolute(Profile.path)
+	print("%s: 6 jornadas, %d duelos, %d vitórias, %d itens usados. Telas: %s" % [hero, duels, wins, used, ", ".join(shots.keys())])
 	main.queue_free()
 	await _wait(0.5)
 	quit()
@@ -65,6 +92,11 @@ func _run() -> void:
 
 func _play_round(d: DuelScreen) -> void:
 	await _shot("duelo_inicio")
+	for b: Button in d.pockets.get_children():
+		if is_instance_valid(b) and rng.randf() < 0.25:
+			used += 1
+			b.pressed.emit()
+			break
 	if not d.power_button.disabled and rng.randf() < 0.6:
 		if d.power_button.toggle_mode:
 			d.power_button.button_pressed = true
@@ -78,7 +110,7 @@ func _play_round(d: DuelScreen) -> void:
 		await _shot("duelo_escolha")
 	assert(not d.draw_button.disabled)
 	d.draw_button.pressed.emit()
-	if not shots.has("duelo_resultado"):
+	if not quiet and not shots.has("duelo_resultado"):
 		shots["duelo_resultado"] = true
 		Engine.time_scale = 1.0
 		var frames: Array[Image] = []
@@ -90,7 +122,7 @@ func _play_round(d: DuelScreen) -> void:
 			frames.append(root.get_texture().get_image())
 		for i in frames.size():
 			frames[i].save_png("%s/%s_anim_%02d.png" % [out, hero, i])
-		Engine.time_scale = 16.0
+		Engine.time_scale = 20.0
 	while is_instance_valid(d) and d.is_inside_tree() and main.screen == d and d.busy:
 		await process_frame
 
@@ -101,10 +133,11 @@ func _screen_name() -> String:
 	var all := " ".join(texts)
 	for pair: Array in [["O Barão caiu", "vitoria"], ["virou munição", "derrota"], ["ainda está quente", "recompensa"],
 			["Seu baralho", "baralho"], ["vai para o fogo", "queimar"], ["Dormir:", "fogueira"],
-			["Ouro não grita", "mercador"], ["Negócio fechado", "reliquia"], ["Escolha uma carta", "compra"]]:
+			["Ir embora", "mercador"], ["para a bigorna", "forja"], ["Qual carta ele leva", "queima_paga"]]:
 		if all.contains(pair[0]):
 			return pair[1]
-	return "caminho_%d" % mini(main.run.stage, 6)
+	push_error("Tela desconhecida: " + all)
+	return "desconhecida"
 
 
 func _texts(node: Node, into: Array[String]) -> void:
@@ -126,7 +159,7 @@ func _wait(t: float) -> void:
 
 
 func _shot(name: String) -> void:
-	if shots.has(name):
+	if quiet or shots.has(name):
 		return
 	shots[name] = true
 	var speed := Engine.time_scale

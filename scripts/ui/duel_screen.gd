@@ -2,7 +2,7 @@ class_name DuelScreen
 extends Control
 ## Mostra um duelo e recolhe a escolha do jogador. As regras ficam em Duel.
 
-signal finished(won: bool, souls: int)
+signal finished(won: bool)
 
 const PLAYER := 0
 const RIVAL := 1
@@ -15,7 +15,9 @@ var enemy_choice := {}
 var ai_rng := RandomNumberGenerator.new()
 var selected := -1
 var peek := -1
-var not_suit := -1
+var not_suit := -1         # visto pelo Olho: naipe que o rival não vai jogar
+var seen_suit := -1        # visto no Espelho: naipe que ele vai jogar
+var enemy_skill := 0.0
 var sight_used := false
 var busy := false
 
@@ -23,6 +25,7 @@ var cylinders: Array[SoulCylinder] = []
 var ashes: Array[AshPips] = []
 var portraits: Array[Control] = []
 var hand_box: HBoxContainer
+var pockets: VBoxContainer
 var rival_box: HBoxContainer
 var slots: Array[CenterContainer] = []
 var headline: Label
@@ -38,10 +41,11 @@ var vignette: ColorRect
 var shake_tween: Tween
 
 
-func setup(d: Duel, hero: String, enemy: String, seed_value: int) -> void:
+func setup(d: Duel, hero: String, enemy: String, skill: float, seed_value: int) -> void:
 	duel = d
 	hero_id = hero
 	enemy_id = enemy
+	enemy_skill = skill
 	ai_rng.seed = seed_value
 
 
@@ -115,6 +119,11 @@ func _build() -> void:
 	hand_box.add_theme_constant_override("separation", 12)
 	_dock(hand_box, Vector2(0.5, 1), Vector2(0, -20))
 
+	pockets = VBoxContainer.new()
+	pockets.alignment = BoxContainer.ALIGNMENT_END
+	pockets.add_theme_constant_override("separation", 6)
+	_dock(pockets, Vector2(1, 1), Vector2(-306, -20))
+
 	var actions := VBoxContainer.new()
 	actions.add_theme_constant_override("separation", 3)
 	var tray := UIKit.plate(280)
@@ -124,7 +133,7 @@ func _build() -> void:
 	power_button.toggle_mode = hero["power"] != "olho"
 	actions.add_child(power_button)
 	actions.add_child(UIKit.label(str(power["text"]), UIKit.NOTE, UIKit.BONE, 240))
-	stake_button = UIKit.button("Subir a Aposta (%d)" % Duel.STAKE_COST, _update_hint, 240)
+	stake_button = UIKit.button("Subir a Aposta (%d)" % duel.fighters[PLAYER].stake_cost(), _update_hint, 240)
 	stake_button.toggle_mode = true
 	actions.add_child(stake_button)
 	actions.add_child(UIKit.label("+1 alma para quem perder.", UIKit.NOTE, UIKit.BONE, 240))
@@ -184,26 +193,15 @@ func _begin_round() -> void:
 	selected = -1
 	peek = -1
 	not_suit = -1
+	seen_suit = -1
 	sight_used = false
 	busy = false
 	stake_button.set_pressed_no_signal(false)
 	power_button.set_pressed_no_signal(false)
-	var skill: float = CharacterDB.ENEMIES[enemy_id]["skill"]
 	# O rival trava a carta antes do jogador e não vê nada do que ele fizer.
-	enemy_choice = DuelAI.choose(duel, RIVAL, skill, ai_rng)
+	enemy_choice = DuelAI.choose(duel, RIVAL, enemy_skill, ai_rng)
 
-	_clear(hand_box)
-	cards.clear()
-	var me := duel.fighters[PLAYER]
-	for i in me.hand.size():
-		var id := me.hand[i]
-		var view := CardView.new(id, me.calibre(id, CardDB.suit(id)) - CardDB.val(id, "cal"))
-		view.pressed.connect(_select.bind(i))
-		view.peeked.connect(func(_id: String) -> void: _peek(i))
-		view.mouse_exited.connect(_peek.bind(-1))
-		hand_box.add_child(view)
-		cards.append(view)
-		_deal_in(view.face, i)
+	_deal_hand()
 	_clear(rival_box)
 	var suits: Array[int] = []
 	for id in duel.fighters[RIVAL].hand:
@@ -217,14 +215,15 @@ func _begin_round() -> void:
 		_clear(slot)
 	slots[PLAYER].add_child(_empty_slot())
 	slots[RIVAL].add_child(CardFace.new(CardArt.back()))
-	if duel.round_n == Duel.MIDNIGHT:
+	if duel.round_n == duel.midnight:
 		_say("Meia-noite", HIT_COLOR)
 		Sfx.play("bell")
 	else:
 		_say("Escolha sua carta")
-	if me.souls <= 2:
+	if duel.fighters[PLAYER].souls <= 2:
 		Sfx.play("heart")
 	_refresh_status()
+	_fill_pockets()
 	_update_hint()
 	cards[0].grab_focus(true)
 
@@ -253,7 +252,7 @@ func _say(text: String, color := UIKit.BONE, level := UIKit.TITLE) -> void:
 func _refresh_status() -> void:
 	for i in 2:
 		ashes[i].amount = duel.fighters[i].ash
-	var left := Duel.MIDNIGHT - duel.round_n
+	var left := duel.midnight - duel.round_n
 	round_label.text = "Rodada %d" % duel.round_n
 	clock_label.text = "Meia-noite: +1 alma em todo golpe!" if left <= 0 else "Meia-noite em %d rodada%s" % [left, "" if left == 1 else "s"]
 
@@ -295,15 +294,23 @@ func _update_hint() -> void:
 	if power_button.button_pressed and not is_sight:
 		ash -= me.power_cost
 	if stake_button.button_pressed:
-		ash -= Duel.STAKE_COST
+		ash -= me.stake_cost()
 	power_button.disabled = busy or (sight_used if is_sight else false) \
 		or (not power_button.button_pressed and ash < me.power_cost)
-	stake_button.disabled = busy or (not stake_button.button_pressed and ash < Duel.STAKE_COST)
+	stake_button.disabled = busy or (not stake_button.button_pressed and ash < me.stake_cost())
 	draw_button.disabled = busy or selected < 0
+	for b: Button in pockets.get_children():
+		b.disabled = busy
 
 	var lines: Array[String] = []
 	if not_suit >= 0:
 		lines.append("O rival NÃO vai jogar %s." % CardDB.SUIT_NAMES[not_suit])
+	if seen_suit >= 0:
+		lines.append("No espelho: o rival vai jogar %s." % CardDB.SUIT_NAMES[seen_suit])
+	if me.powder:
+		lines.append("Pólvora de Osso no cano: +1 alma se vencer.")
+	if me.salt:
+		lines.append("Círculo de Sal fechado: -2 almas perdidas.")
 	var shown := peek if peek >= 0 else selected
 	if shown >= 0:
 		var id := cards[shown].id
@@ -383,16 +390,16 @@ func _play_result(r: Dictionary) -> void:
 	_show_verdict(r)
 	var refill := _take_souls(r)
 	_refresh_status()
-	if refill >= 0:
+	if not refill.is_empty():
 		await _pause(1.0)
 		Sfx.play("reload")
-		cylinders[RIVAL].set_souls(refill)
+		cylinders[refill[0]].set_souls(refill[1])
 		_shake(6.0)
 	await _pause(1.8)
 
 	if duel.is_over():
 		await _finish()
-		finished.emit(duel.fighters[RIVAL].souls <= 0, duel.fighters[PLAYER].souls)
+		finished.emit(duel.fighters[RIVAL].souls <= 0)
 	else:
 		_begin_round()
 
@@ -456,9 +463,9 @@ func _show_verdict(r: Dictionary) -> void:
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Apaga as caveiras. Devolve as almas da recarga do chefe, ou -1 se não houve.
-func _take_souls(r: Dictionary) -> int:
-	var refill := -1
+## Apaga as caveiras. Devolve quem recarregou o tambor e com quantas almas, ou [] se ninguém.
+func _take_souls(r: Dictionary) -> Array[int]:
+	var refill: Array[int] = []
 	for i in 2:
 		var cyl := cylinders[i]
 		var after := duel.fighters[i].souls
@@ -477,7 +484,7 @@ func _take_souls(r: Dictionary) -> int:
 		flash.modulate = Color(2.0, 0.45, 0.5)
 		flash.create_tween().tween_property(flash, "modulate", Color.WHITE, 0.7)
 		if after > before - lost:
-			refill = after
+			refill = [i, after]
 	vignette.visible = duel.fighters[PLAYER].souls <= 2
 	return refill
 
@@ -524,3 +531,74 @@ func _clear(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+
+func _deal_hand() -> void:
+	_clear(hand_box)
+	cards.clear()
+	var me := duel.fighters[PLAYER]
+	for i in me.hand.size():
+		var id := me.hand[i]
+		var view := CardView.new(id, me.calibre(id, CardDB.suit(id)) - CardDB.val(id, "cal"))
+		view.pressed.connect(_select.bind(i))
+		view.peeked.connect(func(_id: String) -> void: _peek(i))
+		view.mouse_exited.connect(_peek.bind(-1))
+		hand_box.add_child(view)
+		cards.append(view)
+		_deal_in(view.face, i)
+
+
+## Itens do bolso, em pé entre a mão e os comandos.
+func _fill_pockets() -> void:
+	_clear(pockets)
+	for id in duel.fighters[PLAYER].items:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(58, 58)
+		for state: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+			b.add_theme_stylebox_override(state, UIKit.frame("tarja", Vector2(20, 20), Vector2(4, 4)))
+		var pic := UIKit.icon(id, 44)
+		pic.position = Vector2(7, 7)
+		pic.size = Vector2(44, 44)
+		pic.pivot_offset = Vector2(22, 22)
+		b.add_child(pic)
+		var able := duel.can_use(PLAYER, id)
+		pic.modulate = Color.WHITE if able else Color(0.42, 0.38, 0.46)
+		var read := func() -> void:
+			if busy:
+				return
+			pic.scale = Vector2(1.15, 1.15)
+			_say(str(CharacterDB.ITEMS[id]["name"]), UIKit.BRASS)
+			detail.text = str(CharacterDB.ITEMS[id]["text"]) + ("" if duel.can_use(PLAYER, id) else "\nAgora não faria efeito.")
+		var rest := func() -> void:
+			pic.scale = Vector2.ONE
+			if not busy:
+				_say("Escolha sua carta")
+				_update_hint()
+		b.mouse_entered.connect(read)
+		b.focus_entered.connect(read)
+		b.mouse_exited.connect(rest)
+		b.focus_exited.connect(rest)
+		b.pressed.connect(_use_item.bind(id))
+		pockets.add_child(b)
+
+
+func _use_item(id: String) -> void:
+	if busy or not duel.can_use(PLAYER, id):
+		return
+	var seen := duel.use_item(PLAYER, id, enemy_choice)
+	Sfx.play({"uisque": "power", "agua": "soul", "polvora": "reload", "sal": "shroud", "espelho": "power", "manga": "card"}[id])
+	if seen >= 0:
+		seen_suit = seen
+	if id == "agua":
+		cylinders[PLAYER].set_souls(duel.fighters[PLAYER].souls)
+		vignette.visible = duel.fighters[PLAYER].souls <= 2
+	if id == "manga":
+		selected = -1
+		peek = -1
+		_deal_hand()
+	_refresh_status()
+	_fill_pockets()
+	_say("Escolha sua carta")
+	_update_hint()
+	cards[maxi(selected, 0)].grab_focus(true)

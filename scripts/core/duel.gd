@@ -11,6 +11,7 @@ const MAX_ASH := 6
 const STAKE_COST := 2
 const MAX_DAMAGE := 3
 const MIDNIGHT := 10
+const HEART_SOULS := 2
 
 
 class Fighter:
@@ -27,6 +28,11 @@ class Fighter:
 	var discard: Array[String] = []
 	var history: Array[int] = []
 	var tooth_used := false
+	var ring_used := false
+	var items: Array[String] = []
+	var powder := false      # pólvora: vale só nesta rodada
+	var salt := false        # círculo de sal: vale só nesta rodada
+	var lost := 0            # almas perdidas no duelo inteiro
 
 	func hand_suits() -> Array[int]:
 		var counts: Array[int] = [0, 0, 0]
@@ -41,12 +47,16 @@ class Fighter:
 			c += 1
 		return c
 
+	func stake_cost() -> int:
+		return STAKE_COST - int(relics.has("luva"))
+
 	func gain_ash(n: int) -> void:
 		ash = clampi(ash + n, 0, MAX_ASH)
 
 
 var fighters: Array[Fighter] = []
 var round_n := 1
+var midnight := MIDNIGHT
 var rng := RandomNumberGenerator.new()
 
 
@@ -56,6 +66,8 @@ func start(a: Fighter, b: Fighter, seed_value: int) -> void:
 	for f in fighters:
 		if f.relics.has("dado"):
 			f.gain_ash(2)
+		if f.relics.has("coracao"):
+			f.second_wind = HEART_SOULS
 		_shuffle(f.draw_pile)
 		_refill(f)
 
@@ -65,7 +77,7 @@ func is_over() -> bool:
 
 
 func is_midnight() -> bool:
-	return round_n >= MIDNIGHT
+	return round_n >= midnight
 
 
 func choice_suit(side: int, choice: Dictionary) -> int:
@@ -85,6 +97,37 @@ func use_sight(side: int, rival_choice: Dictionary) -> int:
 	return (played + rng.randi_range(1, 2)) % 3
 
 
+## Usa um item do bolso antes de sacar. Devolve o naipe visto no Espelho, ou -1.
+func use_item(side: int, id: String, rival_choice: Dictionary) -> int:
+	var f := fighters[side]
+	if not can_use(side, id):
+		return -1
+	f.items.erase(id)
+	match id:
+		"uisque": f.gain_ash(3)
+		"agua": f.souls = mini(f.souls + 2, f.max_souls)
+		"polvora": f.powder = true
+		"sal": f.salt = true
+		"espelho": return choice_suit(1 - side, rival_choice)
+		"manga":
+			f.discard.append_array(f.hand)
+			f.hand.clear()
+			_refill(f)
+	return -1
+
+
+func can_use(side: int, id: String) -> bool:
+	var f := fighters[side]
+	if not f.items.has(id):
+		return false
+	match id:
+		"uisque": return f.ash < MAX_ASH
+		"agua": return f.souls < f.max_souls
+		"polvora": return not f.powder
+		"sal": return not f.salt
+		_: return true
+
+
 func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
 	var choices: Array[Dictionary] = [choice_a, choice_b]
 	var cards: Array[String] = []
@@ -99,8 +142,8 @@ func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
 		if choices[i].get("power", false) and f.power != "olho" and f.ash >= f.power_cost:
 			f.ash -= f.power_cost
 			powers[i] = true
-		if choices[i].get("stake", false) and f.ash >= STAKE_COST:
-			f.ash -= STAKE_COST
+		if choices[i].get("stake", false) and f.ash >= f.stake_cost():
+			f.ash -= f.stake_cost()
 			stakes[i] = true
 			notes.append("%s subiu a aposta." % f.name)
 		var checked := {"index": choices[i]["index"], "power": powers[i]}
@@ -135,6 +178,8 @@ func resolve(choice_a: Dictionary, choice_b: Dictionary) -> Dictionary:
 	for i in 2:
 		var f := fighters[i]
 		f.gain_ash(1)
+		f.powder = false
+		f.salt = false
 		f.history.append(CardDB.suit(cards[i]))
 		f.hand.remove_at(int(choices[i]["index"]))
 		f.discard.append(cards[i])
@@ -160,11 +205,21 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 	damage += CardDB.val(lc, "lose_extra")
 	if powers[winner] and w.power == "tiro":
 		damage += 1
-	if is_midnight():
+	if w.powder:
+		damage += 1
+		notes.append("A Pólvora de Osso arranca mais uma alma.")
+	if w.relics.has("anel") and not w.ring_used:
+		w.ring_used = true
+		damage += 1
+		notes.append("O Anel da Viúva cobra a primeira alma.")
+	if is_midnight() and not l.relics.has("relogio"):
 		damage += 1
 	damage = mini(damage, MAX_DAMAGE)
 
 	damage -= CardDB.val(lc, "lose_shield")
+	if damage > 0 and l.salt:
+		damage -= 2
+		notes.append("O Círculo de Sal segura o golpe.")
 	if damage > 0 and l.relics.has("dente") and not l.tooth_used:
 		l.tooth_used = true
 		damage -= 1
@@ -172,7 +227,10 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 	if powers[loser] and l.power == "ossos":
 		damage = 0
 	damage = maxi(damage, 0)
+	l.lost += damage
 	l.souls = maxi(l.souls - damage, 0)
+	if by == "calibre" and w.relics.has("pena"):
+		w.gain_ash(2)
 
 	w.gain_ash(CardDB.val(wc, "win_ash"))
 	var stolen := mini(CardDB.val(wc, "win_steal"), l.ash)
@@ -184,7 +242,8 @@ func _apply_hit(winner: int, by: String, cards: Array[String], stakes: Array[boo
 	if l.souls == 0 and l.second_wind > 0:
 		l.souls = l.second_wind
 		l.second_wind = 0
-		notes.append("%s recarrega o tambor com almas roubadas!" % l.name)
+		notes.append("O Coração de Reserva volta a bater!" if l.relics.has("coracao")
+			else "%s recarrega o tambor com almas roubadas!" % l.name)
 	return damage
 
 

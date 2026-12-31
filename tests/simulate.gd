@@ -1,6 +1,6 @@
 extends SceneTree
 ## Mede o equilíbrio com a máquina jogando dos dois lados.
-## Rodar: godot --headless --path . --script res://tests/simulate.gd -- duelos   (ou: jornadas)
+## Rodar: godot --headless --path . --script res://tests/simulate.gd -- duelos   (ou: jornadas, pecados, pecados 0 3 7)
 
 const DUELS := 2000
 const RUNS := 1000
@@ -10,8 +10,15 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	rng.seed = 2026
 	var ids: Array = CharacterDB.HEROES.keys()
-	if OS.get_cmdline_user_args().has("jornadas"):
-		_runs(ids)
+	var args := OS.get_cmdline_user_args()
+	if args.has("pecados") and args.size() > 1:
+		for level in args.slice(1):
+			_runs(ids, int(level))
+	elif args.has("jornadas"):
+		_runs(ids, 0)
+	elif args.has("pecados"):
+		for level in CharacterDB.SINS.size() + 1:
+			_runs(ids, level)
 	else:
 		_duels(ids)
 	quit()
@@ -41,16 +48,23 @@ func _duels(ids: Array) -> void:
 	print("Rodadas por duelo: %.1f" % (float(rounds) / total))
 
 
-func _runs(ids: Array) -> void:
-	print("== Jornadas vencidas ==")
+func _runs(ids: Array, level: int) -> void:
+	print("== Jornadas com %d pecado(s) ==" % level)
 	for a: String in ids:
 		var wins := 0
 		var stages := 0
+		var points := 0
+		var coins := 0
+		var relics := 0
 		for i in RUNS:
-			var run := play_run(a)
+			var run := play_run(a, level)
 			wins += int(run.is_won())
 			stages += run.stage
-		print("%-11s %5.1f%%  etapa média %.1f de 7" % [a, 100.0 * wins / RUNS, float(stages) / RUNS])
+			points += run.score
+			coins += run.coins
+			relics += run.relics.size()
+		print("%-11s %5.1f%%  noites %.1f de 7  pontos %d  óbolos no fim %.1f  relíquias %.1f" % [a, 100.0 * wins / RUNS,
+			float(stages) / RUNS, points / RUNS, float(coins) / RUNS, float(relics) / RUNS])
 
 
 func play(d: Duel, skill_a: float, skill_b: float) -> void:
@@ -63,28 +77,66 @@ func play(d: Duel, skill_a: float, skill_b: float) -> void:
 			var not_suit := -1
 			if not picks[1 - side].is_empty() and d.fighters[side].power == "olho":
 				not_suit = d.use_sight(side, picks[1 - side])
+			if side == 0:
+				_use_items(d)
 			picks[side] = DuelAI.choose(d, side, skills[side], rng, not_suit)
 		d.resolve(picks[0], picks[1])
 
 
-func play_run(hero: String) -> RunState:
+## Um jogador mediano: usa os itens cedo ou tarde, sem grande estratégia.
+func _use_items(d: Duel) -> void:
+	var me := d.fighters[0]
+	for id in me.items.duplicate():
+		if not d.can_use(0, id):
+			continue
+		var good := rng.randf() < 0.25
+		match id:
+			"agua": good = me.souls <= 3
+			"uisque": good = me.ash <= 2
+			"espelho": good = false     # a máquina não sabe usar o que vê
+		if good:
+			d.use_item(0, id, {"index": 0})
+
+
+func play_run(hero: String, level := 0) -> RunState:
 	var run := RunState.new()
-	run.start(hero, rng.randi())
+	run.start(hero, rng.randi(), level)
 	while not run.is_won():
-		var opt: Dictionary = run.options[rng.randi_range(0, run.options.size() - 1)]
-		if opt.has("enemy"):
-			var d := run.make_duel(opt["enemy"])
-			play(d, 0.8, CharacterDB.ENEMIES[opt["enemy"]]["skill"])
-			if d.fighters[0].souls <= 0:
-				return run
-			run.after_victory(d.fighters[0].souls)
-			run.deck.append(run.reward_cards(1)[0])
-			if opt["kind"] == "elite":
-				run.gain_relic()
-		elif opt["kind"] == "fogueira":
-			run.heal(RunState.HEAL_CAMPFIRE)
-		elif run.souls > 4:
-			run.souls -= 2
-			run.gain_relic()
+		var lanes := run.options()
+		var lane := lanes[rng.randi_range(0, lanes.size() - 1)]
+		for other in lanes:
+			if run.souls <= 3 and run.map[run.stage][other]["kind"] == "fogueira":
+				lane = other
+		var node := run.enter(lane)
+		match node["kind"]:
+			"fogueira":
+				if run.souls >= 6:
+					run.deck.remove_at(rng.randi_range(0, run.deck.size() - 1))
+				run.heal(run.campfire_heal())
+			"mercador":
+				_shop(run)
+			_:
+				var d := run.make_duel()
+				play(d, 0.8, run.enemy_skill(node["enemy"]))
+				if d.fighters[0].souls <= 0:
+					return run
+				run.settle(d)
+				if node["kind"] != "chefe":
+					run.deck.append(run.reward_cards(1)[0])
 		run.advance()
 	return run
+
+
+func _shop(run: RunState) -> void:
+	run.open_shop()
+	while run.souls < 4 and run.can_serve("curar"):
+		run.pay_service("curar")
+		run.heal(2)
+	for type: String in ["reliquia", "item", "carta"]:
+		for offer in run.stock:
+			if offer["type"] == type and offer["id"] != "espelho":
+				run.buy(offer)
+	while run.can_serve("forja"):
+		run.pay_service("forja")
+		var able := run.forgeable()
+		run.forge(able[rng.randi_range(0, able.size() - 1)])

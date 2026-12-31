@@ -24,7 +24,7 @@ Sou programador iniciante, de **JavaScript**. Não mexo com Godot nem com GDScri
 | História e textos, a partir do que pedi | Claude |
 | Este README | Claude, a meu pedido |
 | Retratos dos personagens | Gerados por mim no ChatGPT, com prompts escritos pelo Claude (o do Silas serviu de referência) |
-| Cenários, cartas, ícones e interface | Desenhados por código escrito pelo Claude |
+| Cenários, mapa, bonecos 3D, cartas, ícones e interface | Desenhados por código escrito pelo Claude |
 | Efeitos sonoros | Gravações livres de vários autores, escolhidas e cortadas pelo Claude |
 | Músicas | Scott Buckley, músico de verdade, com licença livre |
 
@@ -45,15 +45,27 @@ Em volta da ferida cresceu uma cidade, Santa Agonia. No centro dela, o Barão As
 - Se os naipes forem iguais, vence o maior calibre.
 - Cada derrota custa almas do seu tambor. Sem almas, acabou.
 - As **Cinzas** pagam a habilidade do personagem e a aposta.
-- São sete noites até o Barão, com duelos, fogueiras e um vendedor de almas no caminho. Perdeu, começa de novo.
+- São sete noites até o Barão. No mapa, as trilhas se dividem, e você escolhe **quem enfrentar** em cada noite. Um boneco 3D do seu personagem anda até lá.
+- Quem você já matou pode estar esperando mais à frente, mais forte.
+- Vitórias rendem **óbolos**, as moedas dos olhos dos mortos. O Vendedor de Almas troca por cartas, relíquias, itens de uso único, cura e forja.
+- Perdeu, começa de novo.
 
 ![Um duelo](docs/duelo.jpg)
 
 São quatro personagens, cada um com habilidade e final próprios, e oito rivais.
 
-| Personagens | Caminho |
-|---|---|
-| ![Escolha de personagem](docs/personagens.jpg) | ![O caminho até o Barão](docs/caminho.jpg) |
+## Para quem quer sofrer mais
+
+- **Sete pecados**: níveis de dificuldade que se somam. Vencer no nível mais alto libera o próximo, e cada pecado paga mais pontos.
+- **Pontuação e recordes**: vencer sem perder almas, em poucas rodadas ou numa revanche vale mais. Sair no meio conta como derrota.
+- **Ritual do Dia**: uma jornada por dia, igual para todo mundo. Só a primeira tentativa vale.
+- **Código da jornada**: mande o código a um amigo, e ele joga o mesmo mapa, com os mesmos rivais e a mesma loja.
+
+Os recordes ficam só no seu computador. Não há placar pela internet.
+
+| Personagens | Mapa | Loja |
+|---|---|---|
+| ![Escolha de personagem](docs/personagens.jpg) | ![O mapa, com as trilhas até o Barão](docs/caminho.jpg) | ![A carroça do Vendedor de Almas](docs/loja.jpg) |
 
 ## Como abrir
 
@@ -68,7 +80,7 @@ Dá para jogar com mouse ou só com o teclado. **Esc** pausa e **F11** alterna a
 ## O que ainda falta
 
 - Salvar no meio de uma jornada
-- Mais cartas, rivais e relíquias
+- Mais cartas e rivais
 - Modo online, que por enquanto é só uma vontade
 
 O equilíbrio foi testado mais por partidas automáticas do que por gente jogando. Pode haver rivais fáceis ou difíceis demais.
@@ -77,7 +89,7 @@ O equilíbrio foi testado mais por partidas automáticas do que por gente jogand
 
 | Pasta | O que tem |
 |---|---|
-| `scripts/core` | Regras do duelo, cartas, personagens e a jornada |
+| `scripts/core` | Regras do duelo, cartas, personagens, mapa, loja e recordes |
 | `scripts/ui` | Telas, efeitos e som |
 | `assets` | Imagens, letras, sons e músicas |
 | `tools` | Scripts que geram a arte e o ícone e cortam os efeitos sonoros |

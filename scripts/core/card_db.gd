@@ -41,14 +41,27 @@ const STARTER: Array[String] = [
 
 static func suit_color(suit: int) -> Color:
 	match suit:
-		CHUMBO: return Color("cba673")
-		PRAGA: return Color("cf5f77")
-		_: return Color("a488ea")
+		CHUMBO: return Color("e8a83c")
+		PRAGA: return Color("e2496a")
+		_: return Color("9a7bf2")
 
 
+## Carta forjada leva "+" no fim do nome interno e tem 1 de calibre a mais.
 static func val(id: String, key: String) -> int:
-	var card: Dictionary = CARDS[id]
-	return int(card.get(key, 0))
+	var card: Dictionary = CARDS[base(id)]
+	return int(card.get(key, 0)) + int(key == "cal" and is_forged(id))
+
+
+static func base(id: String) -> String:
+	return id.trim_suffix("+")
+
+
+static func is_forged(id: String) -> bool:
+	return id.ends_with("+")
+
+
+static func forged(id: String) -> String:
+	return base(id) + "+"
 
 
 static func suit(id: String) -> int:
@@ -56,7 +69,7 @@ static func suit(id: String) -> int:
 
 
 static func title(id: String) -> String:
-	return str(CARDS[id]["name"])
+	return str(CARDS[base(id)]["name"]) + (" +" if is_forged(id) else "")
 
 
 static func beats(a: int, b: int) -> bool:

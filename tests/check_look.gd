@@ -6,7 +6,7 @@ func _initialize() -> void:
 		if f.ends_with(".gdshader"):
 			(load("res://shaders/" + f) as Shader).get_shader_uniform_list()
 	var missing := {}
-	for path: String in ["core/card_db", "core/character_db", "core/duel", "ui/duel_screen"]:
+	for path: String in ["core/card_db", "core/character_db", "core/duel", "core/run_state", "ui/duel_screen"]:
 		_scan("res://scripts/%s.gd" % path, missing)
 	_scan("res://scripts/main.gd", missing)
 	print("VISUAL: OK" if missing.is_empty() else "VISUAL: FALTAM LETRAS %s" % [missing.keys()])

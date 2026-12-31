@@ -24,7 +24,7 @@ const PORTRAITS := {
 	"carrasco": [11, WINE, Color("5d5260"), Vector3(-0.62, -0.38, 0.14), Vector4(0.06, -0.26, 0.08, 0.0)],
 	"barao": [12, WINE, Color("74414f"), Vector3(0.0, -0.40, 0.34), Vector4(-0.52, 0.64, 0.12, 0.0)],
 }
-const SUIT_INKS: Array[Color] = [Color("8a6432"), Color("8c2438"), Color("553590")]
+const SUIT_INKS: Array[Color] = [Color("b06f10"), Color("b3173c"), Color("5a2fc0")]
 const CARDS := {
 	"revolver": [21, 0], "prata": [22, 0], "espingarda": [23, 0], "costas": [24, 0], "rifle": [25, 0], "ultima": [26, 0],
 	"olhado": [27, 1], "febre": [28, 1], "sangue": [29, 1], "sanguessuga": [30, 1], "coro": [31, 1], "contrato": [32, 1],
@@ -38,11 +38,15 @@ const TRIMS := {
 	"botao_preso": [3, Vector2i(360, 56)], "botao_apagado": [4, Vector2i(360, 56)],
 	"foco": [5, Vector2i(200, 60)], "vaga": [10, Vector2i(288, 400)], "traco": [12, Vector2i(512, 18)],
 	"verso": [8, Vector2i(288, 400), Color("5b3f7a")], "fumaca": [14, Vector2i(128, 128)],
-	"mini_chumbo": [9, Vector2i(92, 128), Color("94734a")], "mini_praga": [9, Vector2i(92, 128), Color("8f2b40")],
-	"mini_sudario": [9, Vector2i(92, 128), Color("5c4390")],
+	"mini_chumbo": [9, Vector2i(92, 128), Color("f5a524")], "mini_praga": [9, Vector2i(92, 128), Color("ea2c58")],
+	"mini_sudario": [9, Vector2i(92, 128), Color("8a55ff")],
 }
 const STAMPS := {"chumbo": 20, "praga": 21, "sudario": 22, "caveira": 23, "cinza": 24, "fogueira": 25, "mira": 26, "astro": 27}
-const RELICS := {"dado": 41, "ferradura": 42, "frasco": 43, "dente": 44, "estrela": 45, "vela": 46, "mortalha": 47}
+const RELICS := {"dado": 41, "ferradura": 42, "frasco": 43, "dente": 44, "estrela": 45, "vela": 46, "mortalha": 47,
+	"luva": 55, "relogio": 56, "pena": 57, "anel": 58, "chave": 59, "bolsa": 60, "coracao": 61,
+	"uisque": 62, "agua": 63, "polvora": 64, "espelho": 65, "manga": 66, "sal": 67, "obolo": 68, "forja": 69}
+## Enfeites soltos do mapa, esculpidos com as peças dos cenários.
+const PROPS := {"arvore": 81, "tumulos": 82, "casa": 83, "igreja": 84, "cranio": 85}
 
 ## número, névoa, lua (x, y, raio), direção da luz
 const SCENES := {
@@ -56,6 +60,7 @@ const SCENES := {
 	"saloon": [68, Color("4d3c50"), Vector3(0, 0, 0), Vector3(0.1, 0.8, 0.55), 0.55, Vector4(0.0, -0.1, 1.0, 0.9)],
 	"mesa": [69, Color("5b4a5c"), Vector3(0, 0, 0), Vector3(-0.5, 0.75, -0.25)],
 	"mercador": [70, Color("6f5670"), Vector3(-0.55, -0.45, 0.17), Vector3(-0.4, 0.7, 0.6), 0.3, Vector4(0.0, 0.1, 0.8, 0.8)],
+	"trilha": [71, Color("6a5266"), Vector3(0, 0, 0), Vector3(-0.55, 0.75, 0.35), 0.35, Vector4(0.0, 0.0, 1.6, 0.8)],
 }
 
 var view := SubViewport.new()
@@ -95,13 +100,18 @@ func _run() -> void:
 			var img := await _figure(CARDS[id][0], Vector2i(832, 992), 2.75, Vector2.ZERO, 0.6,
 				{"mode": 1, "accent": SUIT_INKS[CARDS[id][1]], "seed": float(CARDS[id][0])})
 			img.resize(472, 562, Image.INTERPOLATE_LANCZOS)
-			for bonus in 2:
+			for bonus in 3:
 				_save(await _card(id, bonus, ImageTexture.create_from_image(img)), "cards/%s_%d" % [id, bonus], CARD)
 	for id: String in RELICS:
 		if _wanted("r_" + id):
 			var img := await _figure(RELICS[id], Vector2i(640, 640), 2.15, Vector2.ZERO, -1.0,
 				{"mode": 2, "accent": VIOLET, "seed": float(RELICS[id])})
 			_save(img, "icons/" + id, Vector2i(160, 160))
+	for id: String in PROPS:
+		if _wanted("p_" + id):
+			var img := await _figure(PROPS[id], Vector2i(640, 640), 2.3, Vector2.ZERO, -3.0,
+				{"mode": 2, "accent": WINE, "seed": float(PROPS[id])}, {}, "scenes")
+			_save(img, "map/" + id, Vector2i(256, 256))
 	if _wanted("r_tambor"):
 		var drum := await _figure(48, Vector2i(1024, 1024), 2.15, Vector2.ZERO, 0.0, {"mode": 2, "accent": Color("4a4450"), "seed": 5.0})
 		_save(drum, "ui/tambor", Vector2i(320, 320))
@@ -123,8 +133,8 @@ func _save(img: Image, path: String, to: Vector2i) -> void:
 	img.save_webp(ART + path + ".webp", true, 0.94)
 
 
-func _figure(who: int, size: Vector2i, half: float, center: Vector2, low: float, look: Dictionary, light := {}) -> Image:
-	var code: String = (parts["lib"] + parts["figures"] + parts["out"]).replace("//DEFINE", "#define WHO %d" % who)
+func _figure(who: int, size: Vector2i, half: float, center: Vector2, low: float, look: Dictionary, light := {}, from := "figures") -> Image:
+	var code: String = (parts["lib"] + parts[from] + parts["out"]).replace("//DEFINE", "#define WHO %d" % who)
 	var maps := await _sculpt(code, size, ({"half_h": half, "center": center, "low": low} as Dictionary).merged(light))
 	return await _ink(maps, size, look)
 
@@ -258,9 +268,9 @@ func _trims() -> void:
 		var img := await _trim(spec[0], spec[1], look)
 		if id.begins_with("mini_"):
 			var stamp := await _trim(STAMPS[id.trim_prefix("mini_")], Vector2i(128, 128), {"seed": 3.0})
-			stamp.resize(36, 36, Image.INTERPOLATE_LANCZOS)
-			_tint(stamp, Color("c9b48f"))
-			img.blend_rect(stamp, Rect2i(0, 0, 36, 36), Vector2i(28, 46))
+			stamp.resize(68, 68, Image.INTERPOLATE_LANCZOS)
+			_tint(stamp, Color("fff1d0"))
+			img.blend_rect(stamp, Rect2i(0, 0, 68, 68), Vector2i(12, 30))
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ART + "ui"))
 		img.save_png(ART + "ui/%s.png" % id)
 	var type := Control.new()
@@ -331,33 +341,63 @@ func _place(into: Control, img: Image, box: Rect2, color := Color.WHITE) -> void
 	into.add_child(t)
 
 
-## Carta pronta: papel, gravura, calibre, naipe, nome e caveiras de dano.
+## Carta pronta. O naipe aparece quatro vezes: cor da moldura, selo grande, faixa e nome escrito.
 func _card(id: String, bonus: int, art: Texture2D) -> Image:
 	var suit: int = CARDS[id][1]
 	var suit_id: String = ["chumbo", "praga", "sudario"][suit]
-	var ink_color := SUIT_INKS[suit].darkened(0.25)
+	var tint: Color = SUIT_INKS[suit]
 	var dark := Color("16110f")
+	var pale := Color("fff1d0")
 	var paper := await _trim(7, CARD, {"seed": float(CARDS[id][0])})
 	var badge := await _trim(11, Vector2i(64, 64), {"seed": 2.0})
-	var stamp := await _trim(STAMPS[suit_id], Vector2i(128, 128), {"seed": 3.0})
+	var stamp := await _trim(STAMPS[suit_id], Vector2i(256, 256), {"seed": 3.0})
 	var skull := await _trim(STAMPS["caveira"], Vector2i(128, 128), {"seed": 3.0})
 	var page := Control.new()
 	_place(page, paper, Rect2(Vector2.ZERO, CARD))
-	var border := ColorRect.new()
-	border.color = dark
-	border.position = Vector2(27, 27)
-	border.size = Vector2(234, 278)
-	page.add_child(border)
-	_place(page, art.get_image(), Rect2(29, 29, 230, 274))
-	_place(page, badge, Rect2(8, 8, 64, 64))
-	_place(page, badge.duplicate() as Image, Rect2(216, 8, 64, 64))
-	_place(page, stamp, Rect2(230, 22, 36, 36), ink_color)
-	_write(page, str(CardDB.val(id, "cal") + bonus), 46, Rect2(8, 7, 64, 64), Color("8c2438") if bonus > 0 else dark)
-	_write(page, CardDB.title(id), 30, Rect2(24, 308, 240, 36), dark)
+	# A tinta do naipe molha o papel sem apagar a textura.
+	var wash := paper.duplicate() as Image
+	for y in wash.get_height():
+		for x in wash.get_width():
+			var c := wash.get_pixel(x, y)
+			wash.set_pixel(x, y, Color(tint * (0.45 + 0.85 * c.get_luminance()), c.a))
+	_place(page, wash, Rect2(Vector2.ZERO, CARD))
+	_block(page, Rect2(22, 22, 244, 270), dark)
+	_place(page, art.get_image(), Rect2(27, 27, 234, 260))
+	_block(page, Rect2(14, 292, 260, 46), dark)
+	_block(page, Rect2(14, 338, 260, 46), Color("d8c49a"))
+	_place(page, badge, Rect2(6, 6, 74, 74))
+	_write(page, str(CardDB.val(id, "cal") + bonus), 54, Rect2(6, 4, 74, 74), Color("b3173c") if bonus > 0 else dark)
+	# Selo do naipe: disco cheio, bem maior que o do calibre.
+	_disc(page, Vector2(228, 60), 50, dark)
+	_disc(page, Vector2(228, 60), 45, pale)
+	_disc(page, Vector2(228, 60), 41, tint)
+	_place(page, stamp, Rect2(195, 27, 66, 66), pale)
+	_write(page, CardDB.title(id), 32, Rect2(20, 294, 248, 42), pale)
+	_write(page, CardDB.SUIT_NAMES[suit], 33, Rect2(24, 340, 130, 42), tint.darkened(0.38 if suit == 0 else 0.1), HORIZONTAL_ALIGNMENT_LEFT)
 	var dmg := CardDB.val(id, "dmg")
 	for i in dmg:
-		_place(page, skull.duplicate() as Image, Rect2(144 - dmg * 17 + i * 34 + 3, 345, 28, 28), Color("7a1c30"))
+		_place(page, skull.duplicate() as Image, Rect2(268 - (dmg - i) * 34, 345, 32, 32), Color("8a1230"))
 	return await _stage(page, CARD)
+
+
+func _block(into: Control, box: Rect2, color: Color) -> void:
+	var r := ColorRect.new()
+	r.color = color
+	r.position = box.position
+	r.size = box.size
+	into.add_child(r)
+
+
+func _disc(into: Control, at: Vector2, radius: float, color: Color) -> void:
+	var p := Panel.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(int(radius))
+	s.corner_detail = 24
+	p.add_theme_stylebox_override("panel", s)
+	p.position = at - Vector2(radius, radius)
+	p.size = Vector2(radius, radius) * 2
+	into.add_child(p)
 
 
 ## Cenário: a pintura e um mapa com profundidade (R) e luzes acesas (G).

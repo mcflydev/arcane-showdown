@@ -31,7 +31,7 @@ static func choose(d: Duel, side: int, skill: float, rng: RandomNumberGenerator,
 			and rng.randf() < 0.7:
 		best["power"] = true
 		ash -= me.power_cost
-	if ash >= Duel.STAKE_COST and ev > 0.25 and rng.randf() < 0.2 + 0.35 * skill:
+	if ash >= me.stake_cost() and ev > 0.25 and rng.randf() < 0.2 + 0.35 * skill:
 		best["stake"] = true
 	best.erase("ev")
 	return best

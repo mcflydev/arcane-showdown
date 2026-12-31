@@ -1,6 +1,8 @@
 
 // Cenários de Última Graça. Unidades em metros; a câmera olha para -z.
+#if WHO < 80
 #define SCENE
+#endif
 #if WHO == 61
 #define EYE_AT vec3(0.6, 1.9, 6.0)
 #define PITCH 0.13
@@ -28,6 +30,9 @@
 #elif WHO == 70
 #define EYE_AT vec3(0.6, 1.7, 5.2)
 #define PITCH 0.10
+#elif WHO == 71
+#define EYE_AT vec3(0.0, 17.0, 11.0)
+#define PITCH -1.02
 #else
 #define EYE_AT vec3(0.0, 4.4, 5.2)
 #define PITCH -0.76
@@ -477,6 +482,51 @@ vec2 map(vec3 p) {
 	k = hash1(i + 31.0);
 	house(d, p - vec3(i * 5.5, 0.0, -36.0), vec3(2.0, 3.0 + 2.0 * k, 2.0), 3.0, k);
 	d.x *= 0.85;
+#elif WHO == 71
+	// O deserto visto de cima, com as costelas de Deus saindo do chão.
+	v = p.y + 0.5 * (noise3(vec3(p.x * 0.35, 0.0, p.z * 0.35)) - 0.5) + 0.12 * noise3(vec3(p.x * 1.6, 0.0, p.z * 1.6));
+	U(d, v * 0.75, LEATHER);
+	for (int j = 0; j < 9; j++) {
+		float fj = float(j);
+		float x = -17.0 + fj * 4.1;
+		float tall = 2.6 + 1.5 * hash1(fj + 3.0);
+		U(d, horn(p, vec3(x, -0.6, -13.0), vec3(x + 0.8, tall * 1.7, -11.5), vec3(x + 1.6, tall * 0.6, -8.6 - hash1(fj)), 0.42), BONE);
+		U(d, ell(p - vec3(x + 1.6, 0.05, -13.8), vec3(1.25, 0.75, 0.8)), BONE);
+	}
+		vec2 cell = floor(p.xz / 1.7);
+	k = hash3(vec3(cell, 7.0));
+	if (k > 0.84) {
+		vec2 at = (cell + 0.5) * 1.7 + (k - 0.92) * 5.0;
+		U(d, max(ell(p - vec3(at.x, 0.0, at.y), vec3(0.30, 0.16, 0.2) * (0.35 + (k - 0.84) * 5.0)) + 0.04 * noise3(p * 6.0), -1.0), STEEL);
+	}
+	d.x = min(d.x, 0.9);
+#elif WHO == 81
+	// Enfeites do mapa: árvore, túmulos, casa, cruz caída e igreja.
+	U(d, tree((p + vec3(0.0, 2.0, 0.0)) * 1.55, 0.35, 2.6) / 1.55, WOOD);
+	U(d, ell(p + vec3(0.0, 2.05, 0.0), vec3(0.9, 0.2, 0.5)), LEATHER);
+#elif WHO == 82
+	tomb(e, (p + vec3(0.75, 1.6, 0.0)) * 0.62, 0.6);
+	join(d, e, 0.62);
+	e = vec2(1000.0, 0.0);
+	tomb(e, (p + vec3(-0.95, 1.6, -0.4)) * 0.72, 0.2);
+	join(d, e, 0.72);
+	U(d, ell(p + vec3(0.0, 1.75, 0.0), vec3(1.9, 0.25, 0.6)), LEATHER);
+#elif WHO == 83
+	q = p + vec3(0.0, 1.62, 0.0);
+	q.xz = rot(q.xz, 0.5);
+	house(e, q * 2.7, vec3(2.4, 4.4, 2.2), 3.6, 0.9);
+	join(d, e, 2.7);
+#elif WHO == 84
+	q = p + vec3(0.0, 1.68, 0.0);
+	q.xz = rot(q.xz, 0.45);
+	cathedral(e, q * 5.0);
+	join(d, e, 5.0);
+#elif WHO == 85
+	// Crânio de boi e ossos.
+	skull(e, (p + vec3(0.0, 0.5, 0.0)) * 1.1, 0.0);
+	join(d, e, 1.1);
+	U(d, horn(mx(p) + vec3(0.0, 0.4, 0.0), vec3(0.6, 0.4, 0.0), vec3(1.7, 0.4, 0.1), vec3(1.75, 1.6, 0.3), 0.2), BONE);
+	U(d, ell(p + vec3(0.0, 1.45, 0.0), vec3(1.5, 0.22, 0.6)), LEATHER);
 #endif
 	return d;
 }
