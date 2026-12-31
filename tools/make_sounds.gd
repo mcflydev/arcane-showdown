@@ -11,9 +11,6 @@ func _init() -> void:
 	rng.seed = 1871
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	_effects()
-	sr = 22050
-	_town()
-	_duel()
 	quit()
 
 
@@ -103,40 +100,6 @@ func _effects() -> void:
 	_save("defeat", _reverb(b, 0.5), 0.8)
 
 
-## Menu e caminho: vento e violão esparso em ré menor.
-func _town() -> void:
-	var b := _buf(24.0)
-	var notes := [[0.0, 73.4], [0.5, 146.8], [1.0, 220.0], [1.5, 174.6], [3.2, 155.6], [3.7, 146.8],
-		[6.0, 58.3], [6.5, 116.5], [7.0, 174.6], [7.5, 233.1], [9.4, 220.0],
-		[12.0, 73.4], [12.5, 146.8], [13.0, 220.0], [13.5, 293.7], [15.2, 277.2], [15.8, 220.0],
-		[18.0, 55.0], [18.5, 110.0], [19.0, 164.8], [19.5, 155.6], [21.5, 146.8]]
-	for n: Array in notes:
-		_pluck(b, n[0], n[1], 4.0, 0.5, true)
-	b = _loop_reverb(b, 0.4)
-	_wind(b, 0.32)
-	_save("town", b, 0.6)
-
-
-## Duelo: pulso grave, baixo insistente e notas tortas.
-func _duel() -> void:
-	var beat := 16.0 / 24.0
-	var b := _buf(16.0)
-	for i in 24:
-		if i % 2 == 0:
-			_tone(b, i * beat, 0.3, 0.75, 72, 38, 13.0)
-			_tone(b, i * beat + 0.2, 0.3, 0.45, 66, 36, 13.0)
-		else:
-			_noise(b, i * beat, 0.12, 0.10, 32.0, 6000, 2500)
-	var bass: Array[float] = [73.4, 73.4, 87.3, 73.4, 77.8, 73.4, 73.4, 73.4, 87.3, 98.0, 77.8, 69.3]
-	for i in 24:
-		_pluck(b, i * beat, bass[i % 12], 1.2, 0.45, true)
-	for n: Array in [[2.5, 293.7], [3.0, 311.1], [5.5, 220.0], [8.2, 293.7], [8.7, 349.2], [9.2, 311.1], [13.0, 233.1], [13.6, 220.0]]:
-		_pluck(b, n[0], n[1], 2.4, 0.32, true)
-	b = _loop_reverb(b, 0.3)
-	_wind(b, 0.14)
-	_save("duel", b, 0.6)
-
-
 # --- Síntese ---
 
 func _buf(sec: float) -> PackedFloat32Array:
@@ -219,43 +182,16 @@ func _reverb(b: PackedFloat32Array, mix: float) -> PackedFloat32Array:
 	return out
 
 
-func _loop_reverb(b: PackedFloat32Array, mix: float) -> PackedFloat32Array:
-	# Duas voltas: a segunda já contém a cauda da primeira, então o laço não corta.
-	var twice := b.duplicate()
-	twice.append_array(b)
-	return _reverb(twice, mix).slice(b.size())
-
-
-func _wind(b: PackedFloat32Array, amp: float) -> void:
-	var n := b.size()
-	var white := PackedFloat32Array()
-	white.resize(n)
-	for i in n:
-		white[i] = rng.randf_range(-1.0, 1.0)
-	var y := 0.0
-	var z := 0.0
-	for i in n * 2:
-		var p := TAU * float(i % n) / n
-		var gust := 0.55 + 0.25 * sin(p * 2.0) + 0.2 * sin(p * 5.0 + 1.0)
-		var k := 1.0 - exp(-TAU * (180.0 + 520.0 * gust) / sr)
-		y += (white[i % n] - y) * k
-		z += (y - z) * k
-		if i >= n:
-			b[i - n] += z * amp * gust * 2.2
-
-
 func _save(name: String, b: PackedFloat32Array, peak: float) -> void:
 	var top := 0.0001
 	for v in b:
 		top = maxf(top, absf(v))
-	var looped := name == "town" or name == "duel"
 	var data := PackedByteArray()
 	data.resize(b.size() * 2)
 	var sum := 0.0
 	for i in b.size():
 		var v := b[i] / top * peak
-		if not looped:
-			v *= minf(1.0, (b.size() - i) / (0.03 * sr))
+		v *= minf(1.0, (b.size() - i) / (0.03 * sr))
 		sum += v * v
 		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
 	var wav := AudioStreamWAV.new()
@@ -263,5 +199,4 @@ func _save(name: String, b: PackedFloat32Array, peak: float) -> void:
 	wav.mix_rate = sr
 	wav.data = data
 	var err := wav.save_to_wav(ProjectSettings.globalize_path(OUT + name + ".wav"))
-	var seam := absf(b[0] - b[b.size() - 1]) / top * peak
-	print("%-9s %5.2fs  rms %.3f  emenda %.3f  erro %d" % [name, float(b.size()) / sr, sqrt(sum / b.size()), seam, err])
+	print("%-9s %5.2fs  rms %.3f  erro %d" % [name, float(b.size()) / sr, sqrt(sum / b.size()), err])

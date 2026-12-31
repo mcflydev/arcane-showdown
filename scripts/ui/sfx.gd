@@ -5,7 +5,8 @@ extends Node
 const EFFECTS: Array[String] = ["shot", "curse", "shroud", "clash", "cylinder", "reload", "soul",
 	"card", "click", "power", "bell", "heart", "victory", "defeat"]
 const SUIT_HITS: Array[String] = ["shot", "curse", "shroud"]
-const MUSIC_DB := -9.0
+## Volume de cada música, em decibéis: iguala as gravações e deixa os efeitos na frente.
+const MUSIC := {"menu": -6.0, "mapa": -6.0, "duelo": -9.0, "chefe": -9.0, "derrota": -3.0}
 
 static var instance: Sfx
 
@@ -14,6 +15,8 @@ var voices: Array[AudioStreamPlayer] = []
 var next_voice := 0
 var tracks := {}
 var current := ""
+## Onde a música do mapa parou, para seguir dali depois do duelo.
+var map_spot := 0.0
 
 
 func _ready() -> void:
@@ -24,13 +27,11 @@ func _ready() -> void:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
 		voices.append(v)
-	for id: String in ["town", "duel"]:
-		var wav: AudioStreamWAV = load("res://assets/audio/%s.wav" % id)
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+	for id: String in MUSIC:
+		var song: AudioStreamMP3 = load("res://assets/audio/musica/%s.mp3" % id)
+		song.loop = true
 		var p := AudioStreamPlayer.new()
-		p.stream = wav
+		p.stream = song
 		p.volume_db = -60.0
 		add_child(p)
 		tracks[id] = p
@@ -58,13 +59,18 @@ static func play(id: String, volume_db := 0.0, vary := 0.05) -> void:
 static func music(id: String) -> void:
 	if not is_instance_valid(instance) or instance.current == id:
 		return
+	if instance.current == "mapa":
+		instance.map_spot = instance.tracks["mapa"].get_playback_position()
+	if id == "menu":
+		instance.map_spot = 0.0
 	instance.current = id
 	for key: String in instance.tracks:
 		var p: AudioStreamPlayer = instance.tracks[key]
 		var tw := instance.create_tween()
 		if key == id:
-			p.play()
-			tw.tween_property(p, "volume_db", MUSIC_DB, 1.2)
+			if not p.playing:
+				p.play(instance.map_spot if id == "mapa" else 0.0)
+			tw.tween_property(p, "volume_db", MUSIC[id], 1.2)
 		else:
 			tw.tween_property(p, "volume_db", -60.0, 1.2)
 			tw.tween_callback(func() -> void:

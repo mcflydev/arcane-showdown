@@ -95,7 +95,7 @@ func close_pause() -> void:
 
 func show_menu() -> void:
 	run = null
-	Sfx.music("town")
+	Sfx.music("menu")
 	var box := _page("rua", 8, LEFT, 0.12)
 	var hero := UIKit.portrait("pistoleiro", 600)
 	hero.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 56)
@@ -106,7 +106,9 @@ func show_menu() -> void:
 	box.add_child(_gap(18))
 	box.add_child(UIKit.button("Nova jornada", show_intro, 320))
 	box.add_child(UIKit.button("Como jogar", show_rules, 320))
-	box.add_child(UIKit.button("Sair", func() -> void: get_tree().quit(), 320))
+	var last := _row(box, 4)
+	last.add_child(UIKit.button("Créditos", show_credits, 172))
+	last.add_child(UIKit.button("Sair", func() -> void: get_tree().quit(), 172))
 	box.add_child(_gap(10))
 	var row := _row(box, 4)
 	_option(row, func() -> String: return "Volume: %d%%" % roundi(Settings.volume * 100), _cycle_volume)
@@ -167,6 +169,27 @@ func show_rules() -> void:
 		"Sem almas no tambor, acabou.",
 	]), UIKit.BODY, UIKit.BONE, 960)
 	text.add_child(lines)
+	box.add_child(UIKit.button("Voltar", show_menu))
+
+
+## A licença das músicas e das letras pede o nome dos autores aqui.
+func show_credits() -> void:
+	var box := _page("saloon", 12, CENTER, 0.6)
+	_heading(box, "Créditos")
+	var text := _panel(box, 860, 6)
+	text.add_child(_name("Música", UIKit.BRASS))
+	text.add_child(UIKit.label("\n".join([
+		"“A Dragon's Lullaby”, “Katabasis I”, “Juggernaut”,",
+		"“Eyes In The Void” e “Desperation”, de Scott Buckley.",
+		"Licença CC-BY 4.0. www.scottbuckley.com.au",
+	]), UIKit.BODY, UIKit.BONE))
+	text.add_child(_name("Letras", UIKit.BRASS))
+	text.add_child(UIKit.label("\n".join([
+		"Pirata One, de Rodrigo Fuenzalida e Nicolas Massi.",
+		"IM Fell English, de Igino Marini.",
+		"Licença SIL Open Font.",
+	]), UIKit.BODY, UIKit.BONE))
+	text.add_child(_name("Feito com Godot Engine", UIKit.BRASS))
 	box.add_child(UIKit.button("Voltar", show_menu))
 
 
@@ -256,6 +279,7 @@ func start_run(hero: String, seed_value := randi()) -> void:
 
 
 func show_path() -> void:
+	Sfx.music("mapa")
 	var box := _page("rua", 10, CENTER, 0.45)
 	_trail(box)
 	_heading(box, "Escolha seu caminho" if run.options.size() > 1 else "Só resta um caminho")
@@ -377,7 +401,7 @@ func show_deck() -> void:
 
 
 func start_duel(enemy: String, kind: String) -> void:
-	Sfx.music("duel")
+	Sfx.music("duelo" if kind == "duelo" else "chefe")
 	backdrop.go(Backdrop.PLACES[enemy], true)
 	var view := DuelScreen.new()
 	view.setup(run.make_duel(enemy), run.hero, enemy, run.rng.randi())
@@ -386,7 +410,6 @@ func start_duel(enemy: String, kind: String) -> void:
 
 
 func _on_duel_finished(won: bool, souls: int, kind: String) -> void:
-	Sfx.music("town")
 	if not won:
 		show_end(false)
 		return
@@ -399,6 +422,7 @@ func _on_duel_finished(won: bool, souls: int, kind: String) -> void:
 
 
 func show_reward(relic: String) -> void:
+	Sfx.music("mapa")
 	var box := _page("", 8, CENTER, 0.5)
 	_heading(box, "O corpo ainda está quente")
 	var souls := _row(box, 14)
@@ -458,6 +482,7 @@ func show_card_deal() -> void:
 
 
 func show_end(won: bool) -> void:
+	Sfx.music("menu" if won else "derrota")
 	Sfx.play("victory" if won else "defeat", 0.0, 0.0)
 	var box := _page("saloon" if won else "cemiterio", 12, CENTER, 0.42)
 	box.add_child(UIKit.label("O Barão caiu" if won else "Você virou munição", UIKit.SHOUT, UIKit.SOUL if won else UIKit.BLOOD))
