@@ -1,6 +1,6 @@
 extends SceneTree
 ## Joga jornadas inteiras apertando os botões de verdade e salva imagens das telas.
-## Rodar: godot --path . --resolution 1920x1080 --script res://tests/play_ui.gd -- <pasta> <personagem>
+## Rodar: godot --path . --windowed --resolution 1280x720 --audio-driver Dummy --script res://tests/play_ui.gd -- <pasta> <personagem>
 
 var out := ""
 var hero := "pistoleiro"
@@ -54,7 +54,7 @@ func _run() -> void:
 			var buttons: Array[Button] = []
 			_collect(main.screen, buttons)
 			if name != "baralho":
-				buttons = buttons.filter(func(b: Button) -> bool: return b.text != "Voltar")
+				buttons = buttons.filter(func(b: Button) -> bool: return b.text != "Voltar" and not b.text.begins_with("Ver baralho") or rng.randf() < 0.1)
 			assert(not buttons.is_empty())
 			buttons[rng.randi_range(0, buttons.size() - 1)].pressed.emit()
 	print("%s: 12 jornadas, %d duelos, %d vitórias. Telas: %s" % [hero, duels, wins, ", ".join(shots.keys())])

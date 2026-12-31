@@ -1,52 +1,66 @@
 class_name UIKit
-## Cores, estilos e desenhos compartilhados pelas telas.
+## Cores, molduras e peças compartilhadas. A tela tem 640x360 pixels de arte.
 
-const BONE := Color("dcc9a0")
-const MUTED := Color("a8987c")
-const BLOOD := Color("c9362b")
-const PANEL := Color("1a1110")
+const BONE := Color("f0dfb4")
+const MUTED := Color("bfa98a")
+const BLOOD := Color("e2503a")
+const EMBER := Color("f0a04a")
+const WIN := Color("8df0d2")
+const ART := "res://assets/art/"
 const SUIT_ICONS: Array[Texture2D] = [
-	preload("res://assets/suits/chumbo.svg"),
-	preload("res://assets/suits/praga.svg"),
-	preload("res://assets/suits/sudario.svg"),
+	preload("res://assets/art/icons/chumbo.png"),
+	preload("res://assets/art/icons/praga.png"),
+	preload("res://assets/art/icons/sudario.png"),
 ]
 
 
 static func make_theme() -> Theme:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Rockwell", "Georgia", "Noto Serif", "serif"])
 	var t := Theme.new()
-	t.default_font = font
-	t.default_font_size = 26
+	t.default_font = PixelFont.font()
+	t.default_font_size = PixelFont.SIZE
 	t.set_color("font_color", "Label", BONE)
-	t.set_stylebox("normal", "Button", box(Color("2b1a16"), Color("8a6a3a"), 2))
-	t.set_stylebox("hover", "Button", box(Color("45241c"), BONE, 3))
-	t.set_stylebox("pressed", "Button", box(Color("7a1f18"), BONE, 3))
-	t.set_stylebox("hover_pressed", "Button", box(Color("8a271e"), BONE, 3))
-	t.set_stylebox("disabled", "Button", box(Color("171110"), Color("40342a"), 2))
-	var focus := box(Color.TRANSPARENT, Color("ffd98a"), 3)
-	focus.draw_center = false
+	t.set_color("font_shadow_color", "Label", Color("0b070c"))
+	t.set_constant("shadow_offset_x", "Label", 1)
+	t.set_constant("shadow_offset_y", "Label", 1)
+	t.set_constant("line_spacing", "Label", 0)
+	t.set_stylebox("normal", "Button", frame("button", 7, 4))
+	t.set_stylebox("hover", "Button", frame("button_hover", 7, 4))
+	t.set_stylebox("pressed", "Button", frame("button_pressed", 7, 4))
+	t.set_stylebox("hover_pressed", "Button", frame("button_pressed", 7, 4))
+	t.set_stylebox("disabled", "Button", frame("button_disabled", 7, 4))
+	var focus := frame("focus", 7, 4)
+	focus.set_expand_margin_all(2)
 	t.set_stylebox("focus", "Button", focus)
 	t.set_color("font_color", "Button", BONE)
-	t.set_color("font_disabled_color", "Button", Color("77695a"))
+	t.set_color("font_hover_color", "Button", Color("fff6d8"))
+	t.set_color("font_focus_color", "Button", BONE)
+	t.set_color("font_pressed_color", "Button", Color("fff6d8"))
+	t.set_color("font_hover_pressed_color", "Button", Color("fff6d8"))
+	t.set_color("font_disabled_color", "Button", Color("85747a"))
+	t.set_stylebox("panel", "TooltipPanel", frame("panel", 6, 4))
 	return t
 
 
-static func box(bg: Color, border: Color, width: int, margin := 14) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(width)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(margin)
+static func frame(id: String, margin_x: int, margin_y: int) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load(ART + "ui/%s.png" % id)
+	s.set_texture_margin_all(7)
+	s.content_margin_left = margin_x
+	s.content_margin_right = margin_x
+	s.content_margin_top = margin_y
+	s.content_margin_bottom = margin_y
 	return s
 
 
-static func label(text: String, size := 26, color := BONE, wrap_width := 0) -> Label:
+## big: 1 = texto comum, 2 = título, 3 = destaque. Sempre múltiplos inteiros da fonte.
+static func label(text: String, big := 1, color := BONE, wrap_width := 0) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", PixelFont.SIZE * big)
 	l.add_theme_color_override("font_color", color)
+	if big > 1:
+		l.add_theme_constant_override("shadow_offset_x", big)
+		l.add_theme_constant_override("shadow_offset_y", big)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,37 +70,39 @@ static func label(text: String, size := 26, color := BONE, wrap_width := 0) -> L
 	return l
 
 
-static func button(text: String, on_press: Callable, width := 320) -> Button:
+static func button(text: String, on_press: Callable, width := 120) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(width, 68)
+	b.custom_minimum_size = Vector2(width, 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(func() -> void: Sfx.play("click"))
 	b.pressed.connect(on_press)
 	return b
 
 
-static func portrait(id: String, size: float) -> Control:
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", box(PANEL, Color("8a6a3a"), 4, 4))
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := TextureRect.new()
-	tex.texture = load("res://assets/portraits/%s.svg" % id)
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.custom_minimum_size = Vector2(size, size)
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(tex)
-	return frame
+static func image(path: String, zoom := 1) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(ART + path + ".png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.custom_minimum_size = t.texture.get_size() * zoom
+	t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
-static func draw_skull(ci: CanvasItem, c: Vector2, r: float, bone: Color, hollow: Color) -> void:
-	ci.draw_circle(c + Vector2(0, -r * 0.15), r * 0.78, bone)
-	ci.draw_rect(Rect2(c + Vector2(-r * 0.45, r * 0.3), Vector2(r * 0.9, r * 0.6)), bone)
-	ci.draw_circle(c + Vector2(-r * 0.32, -r * 0.1), r * 0.23, hollow)
-	ci.draw_circle(c + Vector2(r * 0.32, -r * 0.1), r * 0.23, hollow)
-	ci.draw_colored_polygon(PackedVector2Array([
-		c + Vector2(0, r * 0.12), c + Vector2(-r * 0.12, r * 0.36), c + Vector2(r * 0.12, r * 0.36)]), hollow)
-	for x: float in [-0.18, 0.0, 0.18]:
-		ci.draw_line(c + Vector2(x * r, r * 0.58), c + Vector2(x * r, r * 0.9), hollow, maxf(1.0, r * 0.07))
+static func portrait(id: String, zoom := 1) -> Control:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", frame("frame", 3, 3))
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(image("portraits/" + id, zoom))
+	return box
+
+
+static func panel(width := 0, id := "panel") -> PanelContainer:
+	var box := PanelContainer.new()
+	box.custom_minimum_size.x = width
+	box.add_theme_stylebox_override("panel", frame(id, 9, 7))
+	return box

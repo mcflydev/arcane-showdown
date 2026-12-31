@@ -5,6 +5,7 @@ const PATH := "user://settings.cfg"
 
 static var volume := 0.8
 static var shake := true
+static var crt := true
 
 
 static func load_file() -> void:
@@ -12,6 +13,7 @@ static func load_file() -> void:
 	if f.load(PATH) == OK:
 		volume = clampf(float(f.get_value("audio", "volume", volume)), 0.0, 1.0)
 		shake = bool(f.get_value("video", "shake", shake))
+		crt = bool(f.get_value("video", "crt", crt))
 	apply()
 
 
@@ -19,6 +21,7 @@ static func save_file() -> void:
 	var f := ConfigFile.new()
 	f.set_value("audio", "volume", volume)
 	f.set_value("video", "shake", shake)
+	f.set_value("video", "crt", crt)
 	f.save(PATH)
 	apply()
 

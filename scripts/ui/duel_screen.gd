@@ -6,6 +6,7 @@ signal finished(won: bool, souls: int)
 
 const PLAYER := 0
 const RIVAL := 1
+const HIT_COLOR := Color("ff7a5c")
 
 var duel: Duel
 var hero_id := ""
@@ -13,12 +14,13 @@ var enemy_id := ""
 var enemy_choice := {}
 var ai_rng := RandomNumberGenerator.new()
 var selected := -1
+var peek := -1
 var not_suit := -1
 var sight_used := false
 var busy := false
 
 var cylinders: Array[SoulCylinder] = []
-var ash_labels: Array[Label] = []
+var ashes: Array[AshPips] = []
 var portraits: Array[Control] = []
 var hand_box: HBoxContainer
 var rival_box: HBoxContainer
@@ -26,6 +28,7 @@ var slots: Array[CenterContainer] = []
 var headline: Label
 var detail: Label
 var round_label: Label
+var clock_label: Label
 var stake_button: Button
 var power_button: Button
 var draw_button: Button
@@ -44,138 +47,137 @@ func setup(d: Duel, hero: String, enemy: String, seed_value: int) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.015, 0.015, 0.45)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	_build()
-	vignette = _make_vignette()
+	vignette = ColorRect.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/danger.gdshader")
+	vignette.material = mat
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.resized.connect(func() -> void: mat.set_shader_parameter("area", vignette.size))
+	vignette.visible = duel.fighters[PLAYER].souls <= 2
 	add_child(vignette)
+	_build()
 	fx = FxLayer.new()
+	fx.z_index = 5
 	add_child(fx)
 	for i in 2:
 		cylinders[i].set_souls(duel.fighters[i].souls, false)
 	_begin_round()
-	headline.text = "“%s”" % CharacterDB.ENEMIES[enemy_id]["line"]
-
-
-## Bordas vermelhas pulsando quando restam 2 almas ou menos.
-func _make_vignette() -> ColorRect:
-	var shader := Shader.new()
-	shader.code = "shader_type canvas_item;
-void fragment() {
-	float d = distance(UV, vec2(0.5)) * 1.41;
-	float pulse = 0.75 + 0.25 * sin(TIME * 3.0);
-	COLOR = vec4(0.55, 0.03, 0.02, smoothstep(0.55, 1.05, d) * 0.6 * pulse);
-}"
-	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	var rect := ColorRect.new()
-	rect.material = mat
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.visible = duel.fighters[PLAYER].souls <= 2
-	return rect
+	_say("“%s”" % CharacterDB.ENEMIES[enemy_id]["line"], UIKit.EMBER, 1)
 
 
 func _build() -> void:
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
-	add_child(margin)
-	var rows := VBoxContainer.new()
-	rows.alignment = BoxContainer.ALIGNMENT_CENTER
-	rows.add_theme_constant_override("separation", 14)
-	margin.add_child(rows)
-
-	# Rival
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 24)
-	rows.add_child(top)
+	var hero: Dictionary = CharacterDB.HEROES[hero_id]
 	var enemy: Dictionary = CharacterDB.ENEMIES[enemy_id]
-	rival_box = HBoxContainer.new()
-	rival_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	rival_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rival_box.add_theme_constant_override("separation", 12)
-	round_label = UIKit.label("", 24, UIKit.MUTED, 380)
+	_dock(_identity(hero_id, str(hero["name"])), Vector2(0, 1), Vector2(8, -6))
+	_dock(_identity(enemy_id, str(enemy["name"])), Vector2(0, 0), Vector2(8, 6))
 
-	# Mesa
+	rival_box = HBoxContainer.new()
+	rival_box.add_theme_constant_override("separation", 5)
+	_dock(rival_box, Vector2(0.5, 0), Vector2(0, 8))
+
+	var info := UIKit.panel(132)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 3)
+	info.add_child(lines)
+	round_label = UIKit.label("")
+	clock_label = UIKit.label("", 1, UIKit.EMBER, 114)
+	lines.add_child(round_label)
+	lines.add_child(clock_label)
+	lines.add_child(UIKit.label(str(enemy["hint"]), 1, UIKit.MUTED, 114))
+	_dock(info, Vector2(1, 0), Vector2(-8, 8))
+
+	# Mesa: carta do jogador, fala da rodada, carta do rival.
 	var mid := HBoxContainer.new()
-	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.add_theme_constant_override("separation", 36)
+	mid.add_theme_constant_override("separation", 12)
 	for i in 2:
 		var slot := CenterContainer.new()
-		slot.custom_minimum_size = CardView.CARD_SIZE + Vector2(16, 10)
+		slot.custom_minimum_size = CardView.CARD_SIZE + Vector2(4, 4)
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slots.append(slot)
+	var plate := UIKit.panel(236)
+	plate.custom_minimum_size.y = 92
+	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var middle := VBoxContainer.new()
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
-	middle.custom_minimum_size.x = 780
-	middle.add_theme_constant_override("separation", 14)
-	headline = UIKit.label("", 38, UIKit.BONE, 780)
-	detail = UIKit.label("", 26, UIKit.BONE.darkened(0.12), 780)
+	middle.add_theme_constant_override("separation", 3)
+	plate.add_child(middle)
+	headline = UIKit.label("", 2, UIKit.BONE, 218)
+	detail = UIKit.label("", 1, UIKit.BONE, 218)
 	middle.add_child(headline)
 	middle.add_child(detail)
 	mid.add_child(slots[PLAYER])
-	mid.add_child(middle)
+	mid.add_child(plate)
 	mid.add_child(slots[RIVAL])
-	rows.add_child(mid)
-
-	# Jogador
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 24)
-	rows.add_child(bottom)
-	var hero: Dictionary = CharacterDB.HEROES[hero_id]
-	_add_identity(bottom, hero_id, str(hero["name"]))
-	_add_identity(top, enemy_id, str(enemy["name"]))
-	top.add_child(rival_box)
-	top.add_child(round_label)
+	_dock(mid, Vector2(0.5, 0.5), Vector2(0, -30))
 
 	hand_box = HBoxContainer.new()
-	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hand_box.add_theme_constant_override("separation", 12)
-	bottom.add_child(hand_box)
+	hand_box.add_theme_constant_override("separation", 6)
+	_dock(hand_box, Vector2(0.5, 1), Vector2(0, -8))
 
 	var actions := VBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 10)
-	bottom.add_child(actions)
+	actions.add_theme_constant_override("separation", 2)
 	var power: Dictionary = CharacterDB.POWERS[hero["power"]]
-	power_button = UIKit.button("%s  (%d)" % [power["name"], power["cost"]], _on_power, 380)
+	power_button = UIKit.button("%s (%d)" % [power["name"], power["cost"]], _on_power, 144)
 	power_button.toggle_mode = hero["power"] != "olho"
-	power_button.add_theme_font_size_override("font_size", 23)
 	actions.add_child(power_button)
-	actions.add_child(UIKit.label(str(power["text"]), 18, UIKit.MUTED, 380))
-	stake_button = UIKit.button("Subir a Aposta  (%d)" % Duel.STAKE_COST, _update_hint, 380)
+	actions.add_child(UIKit.label(str(power["text"]), 1, UIKit.BONE, 144))
+	stake_button = UIKit.button("Subir a Aposta (%d)" % Duel.STAKE_COST, _update_hint, 144)
 	stake_button.toggle_mode = true
-	stake_button.add_theme_font_size_override("font_size", 23)
 	actions.add_child(stake_button)
-	actions.add_child(UIKit.label("+1 alma em jogo para quem perder.", 18, UIKit.MUTED, 380))
-	draw_button = UIKit.button("SACAR!", _on_draw, 380)
-	draw_button.add_theme_font_size_override("font_size", 34)
+	actions.add_child(UIKit.label("+1 alma para quem perder.", 1, UIKit.BONE, 144))
+	draw_button = UIKit.button("SACAR!", _on_draw, 144)
+	draw_button.add_theme_font_size_override("font_size", PixelFont.SIZE * 2)
 	actions.add_child(draw_button)
+	_dock(actions, Vector2(1, 1), Vector2(-8, -8))
 
 
-func _add_identity(row: HBoxContainer, portrait_id: String, title: String) -> void:
+## Prende um bloco a um ponto da tela (0 a 1 em cada eixo) e o deixa crescer para dentro.
+func _dock(node: Control, at: Vector2, offset: Vector2) -> void:
+	node.anchor_left = at.x
+	node.anchor_right = at.x
+	node.anchor_top = at.y
+	node.anchor_bottom = at.y
+	node.offset_left = offset.x
+	node.offset_right = offset.x
+	node.offset_top = offset.y
+	node.offset_bottom = offset.y
+	var grow := func(v: float) -> Control.GrowDirection:
+		return Control.GROW_DIRECTION_END if v == 0.0 else (Control.GROW_DIRECTION_BEGIN if v == 1.0 else Control.GROW_DIRECTION_BOTH)
+	node.grow_horizontal = grow.call(at.x)
+	node.grow_vertical = grow.call(at.y)
+	add_child(node)
+
+
+func _identity(id: String, title: String) -> Control:
 	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var pic := UIKit.portrait(portrait_id, 170)
-	portraits.append(pic)
-	box.add_child(pic)
-	box.add_child(UIKit.label(title, 22, UIKit.BONE, 230))
-	var ash := UIKit.label("", 21, Color("e08a4a"))
-	ash_labels.append(ash)
-	box.add_child(ash)
-	row.add_child(box)
-	var cyl := SoulCylinder.new(212)
-	cylinders.append(cyl)
+	box.add_theme_constant_override("separation", 1)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	box.add_child(row)
+	var pic := UIKit.portrait(id)
+	portraits.push_back(pic)
+	row.add_child(pic)
+	var cyl := SoulCylinder.new()
+	cylinders.push_back(cyl)
 	row.add_child(cyl)
+	var plate := UIKit.panel(0)
+	plate.custom_minimum_size.x = 104
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 1)
+	plate.add_child(lines)
+	lines.add_child(UIKit.label(title))
+	var ash := AshPips.new()
+	ashes.push_back(ash)
+	lines.add_child(ash)
+	box.add_child(plate)
+	return box
 
 
 func _begin_round() -> void:
 	selected = -1
+	peek = -1
 	not_suit = -1
 	sight_used = false
 	busy = false
@@ -192,46 +194,88 @@ func _begin_round() -> void:
 		var id := me.hand[i]
 		var view := CardView.new(id, me.calibre(id, CardDB.suit(id)) - CardDB.val(id, "cal"))
 		view.pressed.connect(_select.bind(i))
+		view.peeked.connect(func(_id: String) -> void: _peek(i))
+		view.mouse_exited.connect(_peek.bind(-1))
 		hand_box.add_child(view)
 		cards.append(view)
+		_deal_in(view.face, i)
 	_clear(rival_box)
 	var suits: Array[int] = []
 	for id in duel.fighters[RIVAL].hand:
 		suits.append(CardDB.suit(id))
 	suits.sort()
 	for s in suits:
-		rival_box.add_child(CardBack.new(s))
+		var back := CardFace.new(CardArt.mini(s))
+		back.lively = false
+		rival_box.add_child(back)
 	for slot in slots:
 		_clear(slot)
-	slots[RIVAL].add_child(CardBack.new(-1, CardView.CARD_SIZE))
-	headline.text = "Escolha sua carta"
-	headline.add_theme_color_override("font_color", UIKit.BONE)
+	slots[PLAYER].add_child(_empty_slot())
+	slots[RIVAL].add_child(CardFace.new(CardArt.back()))
 	if duel.round_n == Duel.MIDNIGHT:
-		headline.text = "Meia-noite"
-		headline.add_theme_color_override("font_color", UIKit.BLOOD.lightened(0.2))
+		_say("Meia-noite", HIT_COLOR)
 		Sfx.play("bell")
+	else:
+		_say("Escolha sua carta")
 	if me.souls <= 2:
 		Sfx.play("heart")
 	_refresh_status()
 	_update_hint()
+	cards[0].grab_focus(true)
+
+
+## As cartas chegam à mão uma a uma.
+func _deal_in(face: CardFace, order: int) -> void:
+	face.modulate.a = 0.0
+	face.art.position.y += 60.0
+	var tw := create_tween()
+	tw.tween_interval(order * 0.06)
+	tw.tween_property(face, "modulate:a", 1.0, 0.1)
+	tw.parallel().tween_property(face.art, "position:y", float(-CardArt.PAD), 0.3) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Marca na mesa onde a sua carta vai cair.
+func _empty_slot() -> Control:
+	var mark := NinePatchRect.new()
+	mark.texture = preload("res://assets/art/ui/focus.png")
+	for side in 4:
+		mark.set_patch_margin(side, 7)
+	mark.custom_minimum_size = CardView.CARD_SIZE
+	mark.modulate.a = 0.55
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return mark
+
+
+func _say(text: String, color := UIKit.BONE, big := 2) -> void:
+	headline.text = text
+	headline.add_theme_font_size_override("font_size", PixelFont.SIZE * big)
+	headline.add_theme_color_override("font_color", color)
 
 
 func _refresh_status() -> void:
 	for i in 2:
-		ash_labels[i].text = "Cinzas  %d/%d" % [duel.fighters[i].ash, Duel.MAX_ASH]
+		ashes[i].amount = duel.fighters[i].ash
 	var left := Duel.MIDNIGHT - duel.round_n
-	var clock := "Meia-noite: +1 alma em todo golpe!" if left <= 0 else "Meia-noite em %d rodada%s" % [left, "" if left == 1 else "s"]
-	round_label.text = "Rodada %d\n%s\n\n%s" % [duel.round_n, clock, CharacterDB.ENEMIES[enemy_id]["hint"]]
+	round_label.text = "Rodada %d" % duel.round_n
+	clock_label.text = "Meia-noite: +1 alma em todo golpe!" if left <= 0 else "Meia-noite em %d rodada%s" % [left, "" if left == 1 else "s"]
 
 
 func _select(i: int) -> void:
 	if busy:
 		return
 	selected = i
+	peek = -1
 	Sfx.play("card", -3.0)
 	for n in cards.size():
 		cards[n].chosen = n == i
-	headline.text = CardDB.title(cards[i].id)
+	_update_hint()
+
+
+func _peek(i: int) -> void:
+	if busy:
+		return
+	peek = i
 	_update_hint()
 
 
@@ -262,17 +306,21 @@ func _update_hint() -> void:
 
 	var lines: Array[String] = []
 	if not_suit >= 0:
-		lines.append("As raízes sussurram: o rival NÃO vai jogar %s." % CardDB.SUIT_NAMES[not_suit])
-	if selected >= 0:
-		var s := CardDB.suit(cards[selected].id)
+		lines.append("O rival NÃO vai jogar %s." % CardDB.SUIT_NAMES[not_suit])
+	var shown := peek if peek >= 0 else selected
+	if shown >= 0:
+		var id := cards[shown].id
+		_say(CardDB.title(id), CardDB.suit_color(CardDB.suit(id)).lightened(0.3))
+		var s := CardDB.suit(id)
 		if me.power == "pacto" and power_button.button_pressed:
 			s = CardDB.counter_of(s)
-			lines.append("Pacto Torto: sua carta vira %s." % CardDB.SUIT_NAMES[s])
-		lines.append("%s vence %s e perde para %s." % [CardDB.SUIT_NAMES[s],
+			lines.append("Pacto Torto: a carta vira %s." % CardDB.SUIT_NAMES[s])
+		lines.append("%s vence %s, perde para %s." % [CardDB.SUIT_NAMES[s],
 			CardDB.SUIT_NAMES[(s + 1) % 3], CardDB.SUIT_NAMES[CardDB.counter_of(s)]])
+		if CardDB.text(id) != "":
+			lines.append(CardDB.text(id))
 	else:
-		lines.append("Chumbo vence Praga. Praga vence Sudário. Sudário vence Chumbo.")
-		lines.append("Os naipes na mão do rival estão à vista. Os seus também.")
+		lines.append("Chumbo vence Praga.\nPraga vence Sudário.\nSudário vence Chumbo.")
 	detail.text = "\n".join(lines)
 
 
@@ -281,8 +329,10 @@ func _on_draw() -> void:
 		return
 	busy = true
 	_update_hint()
-	for c in cards:
-		c.disabled = true
+	for n in cards.size():
+		cards[n].disabled = true
+		cards[n].chosen = false
+		cards[n].face.dim = 0.0 if n == selected else 0.7
 	var choice := {
 		"index": selected, "stake": stake_button.button_pressed,
 		"power": power_button.button_pressed and duel.fighters[PLAYER].power != "olho",
@@ -292,14 +342,14 @@ func _on_draw() -> void:
 
 
 func _play_result(r: Dictionary) -> void:
-	headline.text = "..."
+	_say("...")
 	detail.text = ""
 
 	# A carta escolhida voa da mão para a mesa.
 	var start := cards[selected].global_position
 	cards[selected].modulate.a = 0.0
 	_clear(slots[PLAYER])
-	var back := CardBack.new(-1, CardView.CARD_SIZE)
+	var back := CardFace.new(CardArt.back())
 	back.modulate.a = 0.0
 	slots[PLAYER].add_child(back)
 	await get_tree().process_frame
@@ -313,29 +363,25 @@ func _play_result(r: Dictionary) -> void:
 	Sfx.play("cylinder")
 	await _pause(0.55)
 
-	# As duas viram juntas.
+	# As duas viram juntas, em 3D.
 	Sfx.play("card", 3.0)
-	var views: Array[CardView] = []
+	var faces: Array[CardFace] = [back, slots[RIVAL].get_child(0)]
 	for i in 2:
-		_clear(slots[i])
-		var view := CardView.new(r["cards"][i])
-		view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		view.focus_mode = Control.FOCUS_NONE
-		view.scale.x = 0.05
-		slots[i].add_child(view)
-		view.create_tween().tween_property(view, "scale:x", 1.0, 0.16)
-		views.append(view)
-	await _pause(0.5)
+		faces[i].lively = false
+		faces[i].pivot_offset = CardView.CARD_SIZE / 2
+		var id: String = r["cards"][i]
+		var bonus := duel.fighters[i].calibre(id, CardDB.suit(id)) - CardDB.val(id, "cal")
+		faces[i].flip_to(CardArt.face(id, bonus), 0.32)
+	await _pause(0.6)
 
 	# Recuam e avançam uma contra a outra.
 	for i in 2:
 		var dir := 1.0 if i == PLAYER else -1.0
-		var x := views[i].position.x
-		var tw := views[i].create_tween()
-		tw.tween_property(views[i], "position:x", x - dir * 38, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(views[i], "position:x", x + dir * 85, 0.07).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		var tw := faces[i].create_tween()
+		tw.tween_property(faces[i], "position:x", home.x - dir * 14, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(faces[i], "position:x", home.x + dir * 30, 0.07).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await _pause(0.25)
-	_impact(r, views, home)
+	_impact(r, faces, home)
 	await _pause(0.12)
 	_show_verdict(r)
 	var refill := _take_souls(r)
@@ -344,7 +390,7 @@ func _play_result(r: Dictionary) -> void:
 		await _pause(1.0)
 		Sfx.play("reload")
 		cylinders[RIVAL].set_souls(refill)
-		_shake(10.0)
+		_shake(3.5)
 	await _pause(1.8)
 
 	if duel.is_over():
@@ -354,18 +400,18 @@ func _play_result(r: Dictionary) -> void:
 		_begin_round()
 
 
-func _impact(r: Dictionary, views: Array[CardView], home: Vector2) -> void:
+func _impact(r: Dictionary, faces: Array[CardFace], home: Vector2) -> void:
 	var winner: int = r["winner"]
 	var damage: int = r["damage"]
 	var center := func(i: int) -> Vector2:
-		return views[i].global_position + CardView.CARD_SIZE / 2 - global_position
+		return faces[i].global_position + CardView.CARD_SIZE / 2 - global_position
 	if winner < 0:
 		Sfx.play("clash")
 		var a: Vector2 = center.call(0)
 		var b: Vector2 = center.call(1)
 		fx.clash((a + b) / 2)
-		_shake(7.0)
-		for v in views:
+		_shake(3.0)
+		for v in faces:
 			v.create_tween().tween_property(v, "position", home, 0.35) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		return
@@ -374,21 +420,21 @@ func _impact(r: Dictionary, views: Array[CardView], home: Vector2) -> void:
 	var suit: int = r["suits"][winner]
 	Sfx.play(Sfx.SUIT_HITS[suit], 1.5 * damage)
 	var away := 1.0 if loser == RIVAL else -1.0
-	var rest := home + Vector2(away * 46, 16)
+	var rest := home + Vector2(away * 12, 5)
 	# Mira onde a carta atingida vai parar, para os furos ficarem nela.
 	var target := slots[loser].global_position - global_position + rest + CardView.CARD_SIZE / 2
 	fx.strike(suit, center.call(winner), target, damage)
 	if damage == 0:
 		Sfx.play("clash", -4.0)
-	_shake(6.0 + 7.0 * damage)
-	views[winner].create_tween().tween_property(views[winner], "position", home, 0.3) \
+	_shake(2.0 + 2.5 * damage)
+	faces[winner].create_tween().tween_property(faces[winner], "position", home, 0.3) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var hit := views[loser]
+	var hit := faces[loser]
 	hit.modulate = Color(2.4, 2.0, 1.8)
 	var tw := hit.create_tween().set_parallel()
 	tw.tween_property(hit, "position", rest, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(hit, "rotation", away * (0.08 + 0.05 * damage), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(hit, "modulate", Color(0.5, 0.44, 0.44), 0.45)
+	tw.tween_property(hit, "rotation", away * (0.06 + 0.04 * damage), 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(hit, "modulate", Color(0.55, 0.48, 0.5), 0.45)
 
 
 func _show_verdict(r: Dictionary) -> void:
@@ -396,20 +442,19 @@ func _show_verdict(r: Dictionary) -> void:
 	var suits: Array[int] = r["suits"]
 	var lines: Array[String] = []
 	if winner < 0:
-		headline.text = "As balas se encontram no ar"
-		lines.append("Mesmo naipe e mesmo calibre. Ninguém perde almas.")
+		_say("Empate!")
+		lines.append("As balas se encontram no ar. Ninguém perde almas.")
 	else:
-		headline.text = "Você venceu a rodada" if winner == PLAYER else "O rival venceu a rodada"
-		headline.add_theme_color_override("font_color",
-			Color("9be0c8") if winner == PLAYER else UIKit.BLOOD.lightened(0.2))
+		_say("Você venceu!" if winner == PLAYER else "O rival venceu!",
+			UIKit.WIN if winner == PLAYER else HIT_COLOR)
 		var why := "%s vence %s." % [CardDB.SUIT_NAMES[suits[winner]], CardDB.SUIT_NAMES[suits[1 - winner]]]
 		if r["by"] == "calibre":
 			why = "Mesmo naipe: o calibre decidiu."
-		lines.append("%s  Almas perdidas: %d" % [why, r["damage"]])
+		lines.append("%s\nAlmas perdidas: %d" % [why, r["damage"]])
 	lines.append_array(r["notes"])
 	detail.text = "\n".join(lines)
 	headline.pivot_offset = headline.size / 2
-	headline.scale = Vector2(1.35, 1.35)
+	headline.scale = Vector2(1.5, 1.5)
 	headline.create_tween().tween_property(headline, "scale", Vector2.ONE, 0.22) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -428,7 +473,7 @@ func _take_souls(r: Dictionary) -> int:
 		var origin := cyl.global_position - global_position
 		for n in lost:
 			fx.wisp(origin + cyl.chamber_point(before - 1 - n), n * 0.14)
-		fx.popup("-%d" % lost, origin + cyl.size / 2, Color("ff6a55"))
+		fx.popup("-%d" % lost, origin + cyl.size / 2, HIT_COLOR)
 		Sfx.play("soul")
 		cyl.set_souls(before - lost)
 		var flash := portraits[i]
@@ -443,7 +488,7 @@ func _take_souls(r: Dictionary) -> int:
 func _finish() -> void:
 	var won := duel.fighters[RIVAL].souls <= 0
 	Sfx.play("bell")
-	headline.text = "Tambor vazio"
+	_say("Tambor vazio", UIKit.WIN if won else HIT_COLOR)
 	detail.text = "%s caiu." % duel.fighters[RIVAL if won else PLAYER].name
 	var dead := portraits[RIVAL if won else PLAYER]
 	dead.create_tween().tween_property(dead, "modulate", Color(0.18, 0.12, 0.12), 0.8)
@@ -464,8 +509,10 @@ func _shake(strength: float) -> void:
 	shake_tween.tween_property(self, "position", Vector2.ZERO, 0.04)
 
 
+## Espera que para junto com o jogo quando o menu de pausa abre.
 func _pause(sec: float) -> void:
-	await get_tree().create_timer(sec).timeout
+	await get_tree().create_timer(sec, false).timeout
+
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if busy or not event.is_pressed() or event.is_echo():

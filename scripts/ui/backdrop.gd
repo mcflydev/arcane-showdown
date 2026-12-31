@@ -1,61 +1,102 @@
 class_name Backdrop
 extends Control
-## Rua principal de Última Graça: lua de sangue, forca, cruzes e brasas no ar.
+## Última Graça em camadas com profundidade. No duelo, a câmera senta à mesa.
 
-var embers: CPUParticles2D
+const ART := "res://assets/art/scene/"
+const LAYER_WIDTH := 960.0
+const TABLE := 226.0
+
+var at_table := 0.0
+var glide: Tween
+var clock := 0.0
+var drift := Vector2.ZERO
+var sky := ColorRect.new()
+var sky_mat := ShaderMaterial.new()
+var layers := {}
+var flames: Array[Sprite2D] = []
+var lights: Array[Sprite2D] = []
+var embers := CPUParticles2D.new()
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
-func _ready() -> void:
-	embers = CPUParticles2D.new()
-	embers.amount = 45
+	sky_mat.shader = preload("res://shaders/sky.gdshader")
+	sky.material = sky_mat
+	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sky)
+	for id: String in ["moon", "far", "town", "near", "table"]:
+		layers[id] = _sprite(id)
+	for i in 2:
+		_sprite("candle").name = "Candle%d" % i
+		var flame := _sprite("flame")
+		flame.hframes = 4
+		flames.append(flame)
+		var light := _sprite("light")
+		light.centered = true
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		light.material = add
+		lights.append(light)
+	embers.amount = 40
 	embers.lifetime = 9.0
 	embers.preprocess = 9.0
 	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 	embers.direction = Vector2(0.4, -1)
 	embers.gravity = Vector2.ZERO
-	embers.initial_velocity_min = 40
-	embers.initial_velocity_max = 110
-	embers.scale_amount_min = 2
-	embers.scale_amount_max = 5
-	embers.color = Color(1.0, 0.45, 0.15, 0.5)
+	embers.initial_velocity_min = 12
+	embers.initial_velocity_max = 38
+	embers.scale_amount_min = 1
+	embers.scale_amount_max = 2
+	embers.color = Color("f0743a", 0.75)
 	add_child(embers)
-	resized.connect(_fit)
-	_fit()
 
 
-func _fit() -> void:
-	embers.position = Vector2(size.x / 2, size.y)
-	embers.emission_rect_extents = Vector2(size.x / 2, 60)
-	queue_redraw()
+func _sprite(id: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load(ART + id + ".png")
+	s.centered = false
+	add_child(s)
+	return s
 
 
-func _draw() -> void:
+func sit(yes: bool) -> void:
+	if glide:
+		glide.kill()
+	glide = create_tween()
+	glide.tween_property(self, "at_table", 1.0 if yes else 0.0, 0.8) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _process(delta: float) -> void:
+	clock += delta
+	var m := (get_local_mouse_position() / size.max(Vector2.ONE) - Vector2(0.5, 0.5)).clampf(-0.5, 0.5)
+	drift = drift.lerp(m, 1.0 - exp(-3.0 * delta))
 	var w := size.x
 	var h := size.y
-	var top := Color("0b0608")
-	var low := Color("4a1712")
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
-		PackedColorArray([top, top, low, low]))
-	var moon := Vector2(w * 0.5, h * 0.40)
-	for i in 5:
-		draw_circle(moon, h * (0.36 - i * 0.03), Color(0.75, 0.16, 0.10, 0.05))
-	draw_circle(moon, h * 0.22, Color("6e1d16"))
-	var ink := Color("0a0506")
-	var g := h * 0.80
-	draw_colored_polygon(PackedVector2Array([Vector2(0, h), Vector2(0, g + 20), Vector2(w * 0.08, g - 90),
-		Vector2(w * 0.17, g - 95), Vector2(w * 0.20, g), Vector2(w * 0.5, g + 26), Vector2(w * 0.78, g),
-		Vector2(w * 0.83, g - 130), Vector2(w * 0.93, g - 124), Vector2(w, g - 10), Vector2(w, h)]), ink)
-	for x: float in [0.27, 0.33, 0.66, 0.71]:
-		var p := Vector2(w * x, g + 16)
-		draw_line(p, p - Vector2(0, 85), ink, 9)
-		draw_line(p + Vector2(-24, -58), p + Vector2(24, -58), ink, 9)
-	var f := Vector2(w * 0.225, g + 10)
-	draw_line(f, f - Vector2(0, 300), ink, 14)
-	draw_line(f - Vector2(7, 294), f + Vector2(-140, -294), ink, 14)
-	draw_line(f + Vector2(-120, -294), f + Vector2(-120, -215), ink, 4)
-	draw_arc(f + Vector2(-120, -193), 22, 0, TAU, 24, ink, 4)
+	var up := at_table * 190.0
+	var x := (w - LAYER_WIDTH) / 2.0
+	var moon := Vector2(w / 2 - 60 - drift.x * 6, 12 - at_table * 4 - drift.y * 3).round()
+	layers["moon"].position = moon
+	layers["far"].position = Vector2(x - drift.x * 14, h - 176 - up * 0.8).round()
+	layers["town"].position = Vector2(x - drift.x * 30, h - 220 - up).round()
+	layers["near"].position = Vector2(x - drift.x * 58, h - 128 - up * 1.1 - drift.y * 6).round()
+	layers["table"].position = Vector2(x - drift.x * 20, h - TABLE * at_table).round()
+	sky_mat.set_shader_parameter("area", size)
+	sky_mat.set_shader_parameter("moon", moon + Vector2(60, 60))
+	for i in 2:
+		var side := 16.0 if i == 0 else w - 42.0
+		var foot := Vector2(side - drift.x * 24, h - TABLE * at_table - 26).round()
+		var candle: Sprite2D = get_node("Candle%d" % i)
+		candle.position = foot
+		flames[i].position = foot + Vector2(7, -9)
+		flames[i].frame = int(clock * 9.0 + i * 2) % 4
+		var beat := 0.85 + 0.1 * sin(clock * 7.0 + i) + 0.05 * sin(clock * 17.0 + i * 3)
+		lights[i].position = foot + Vector2(13, 0)
+		lights[i].scale = Vector2(1.5, 1.5)
+		lights[i].modulate.a = snappedf(beat, 0.08) * at_table
+		for s: Sprite2D in [candle, flames[i]]:
+			s.visible = at_table > 0.02
+	embers.position = Vector2(w / 2, h)
+	embers.emission_rect_extents = Vector2(w / 2, 20)
