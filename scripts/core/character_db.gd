@@ -14,44 +14,44 @@ const POWERS := {
 
 const HEROES := {
 	"pistoleiro": {"name": "Silas Corvo", "title": "O Pistoleiro", "power": "tiro", "extra": "revolver",
-		"story": "Matou o próprio irmão por uma recompensa que nunca foi paga. A bala voltou para o tambor sozinha.",
-		"ending": "Silas gira o tambor do Barão e reconhece uma das caveiras: a do irmão. Ele a liberta. As outras, guarda no bolso. Alguém precisa ser o próximo dono da mesa."},
+		"story": "Matou o próprio irmão por uma recompensa que nunca foi paga. Na manhã seguinte, a bala estava de volta no tambor, ainda quente. Ela sussurra com a voz dele e só cala quando Silas mata de novo.",
+		"ending": "Silas abre o tambor do Barão e conta as caveiras até achar a do irmão. Pede uma coisa só ao céu vazio: que ele descanse. A voz na bala se cala pela primeira vez em dez anos.\n\nEntão Silas percebe que continua sentado, na cadeira do Barão. As cartas já estão nas mãos dele. Lá fora, alguém bate à porta."},
 	"elfo": {"name": "Vaelith", "title": "A Elfa Corrompida", "power": "olho", "extra": "olhado",
-		"story": "A última de uma floresta que virou dormente de ferrovia. As raízes mortas ainda sussurram por trás dos olhos dela.",
-		"ending": "Vaelith planta o coração do Barão no meio da rua. Ao amanhecer nasce uma árvore. Ela tem dentes. A floresta está voltando, e está com fome."},
+		"story": "A última de uma floresta que virou dormente de ferrovia. Os trilhos levavam pás até o corpo de Deus. As raízes mortas ainda crescem por trás dos olhos dela, e enxergam o que os vivos escondem.",
+		"ending": "Vaelith enfia a mão no peito do Barão e tira de lá uma semente. Planta-a na ferida, bem onde ficava o coração de Deus, e rega com todas as almas da casa.\n\nAo amanhecer há um amanhecer, o primeiro em anos. A luz passa entre galhos do tamanho de montanhas. A floresta voltou. Tem dentes, e lembra o nome de cada lenhador."},
 	"esqueleto": {"name": "Sete Covas", "title": "O Esqueleto", "power": "ossos", "extra": "poncho",
-		"story": "Foi enterrado sete vezes. Na oitava, o coveiro só deixou a pá e pediu desculpas.",
-		"ending": "Sete Covas recebe a própria alma de volta e a encaixa entre as costelas. Ela não serve mais. Ele ri pela primeira vez em cem anos, e a cidade inteira escuta."},
+		"story": "Foi enterrado sete vezes em Santa Agonia, e sete vezes a terra o devolveu. O chão daqui não aceita quem já foi roubado. Alguém tirou a alma dele antes da primeira cova.",
+		"ending": "A alma dele era a primeira bala do Barão, a mais gasta de todas. Sete Covas a encaixa entre as costelas. Ela não serve mais.\n\nEle ri, e o riso desce pela terra. Um a um, os mortos de Santa Agonia se levantam para ouvir a piada. Desta vez é a cidade que vai ser enterrada, e ele faz questão de segurar a pá."},
 	"bruxo": {"name": "Mordecai Vell", "title": "O Bruxo", "power": "pacto", "extra": "febre",
-		"story": "Vendeu a mesma alma a três demônios diferentes. Esta noite, os três vieram cobrar.",
-		"ending": "Mordecai lê o contrato do Barão, risca um nome e assina outro. O Inferno muda de dono sem fazer barulho. A primeira ordem dele: abrir as portas."},
+		"story": "Vendeu a mesma alma a três demônios. Quando Deus morreu, não sobrou juiz para desfazer o negócio, e os três vieram cobrar juntos. Mordecai só precisa de um trono mais alto que o deles.",
+		"ending": "Mordecai lê o contrato do Barão, acha graça da letra miúda e troca um nome pelo outro. O céu vazio aceita a assinatura.\n\nOs três demônios chegam para cobrar e encontram um deus sentado à mesa, embaralhando. Ele aponta as cadeiras. Eles se ajoelham. Ninguém jamais rezou com tanto medo."},
 }
 
 const ENEMIES := {
 	"coveiro": {"name": "Coveiro Cego", "tier": "duelo", "souls": 3, "power": "", "skill": 0.2,
 		"deck": ["poncho", "caixao"], "hint": "Prefere Sudário.",
-		"line": "Não preciso te ver. Só preciso da sua altura."},
+		"line": "Cavei a cova de Deus. A sua eu faço antes do jantar."},
 	"bandoleiro": {"name": "Bandoleiro Possuído", "tier": "duelo", "souls": 3, "power": "", "skill": 0.3,
 		"deck": ["revolver", "costas"], "hint": "Prefere Chumbo.",
-		"line": "Tem quatro vozes na minha cabeça. Todas querem o seu cavalo."},
+		"line": "Bebi do sangue Dele. Agora somos quatro aqui dentro, e todos têm sede."},
 	"viuva": {"name": "Viúva da Forca", "tier": "duelo", "souls": 3, "power": "", "skill": 0.4,
 		"deck": ["olhado", "sanguessuga"], "hint": "Prefere Praga e recupera almas.",
-		"line": "Meu marido também jurou que venceria."},
+		"line": "Sete maridos, sete cordas. Você tem um pescoço bonito."},
 	"oco": {"name": "Elfo Oco", "tier": "duelo", "souls": 3, "power": "ossos", "skill": 0.4,
 		"deck": ["coro"], "hint": "Pode anular uma derrota.",
-		"line": "Aqui dentro só mora vento. E ele aprendeu a atirar."},
+		"line": "Tiraram tudo de mim. O vento entrou e aprendeu a atirar."},
 	"xerife": {"name": "Xerife Sem Rosto", "tier": "elite", "souls": 4, "power": "tiro", "skill": 0.6,
 		"deck": ["rifle", "ultima"], "hint": "Prefere Chumbo e atira para matar.",
-		"line": "A lei morreu. Eu só visto a pele dela."},
+		"line": "A lei morreu com Ele. Eu só visto a pele dela."},
 	"madre": {"name": "Madre Carniça", "tier": "elite", "souls": 4, "power": "pacto", "skill": 0.6,
 		"deck": ["sanguessuga", "contrato"], "hint": "Troca naipes em segredo.",
-		"line": "Ajoelhe-se, criança. Facilita o corte."},
+		"line": "Isto é o corpo Dele, criança. Abra a boca. Ainda está fresco."},
 	"carrasco": {"name": "Carrasco de Cal", "tier": "elite", "souls": 4, "power": "ossos", "skill": 0.6,
 		"deck": ["rosario", "cova"], "hint": "Prefere Sudário e resiste à derrota.",
 		"line": "Eu conto até três. Ninguém nunca ouviu o três."},
 	"barao": {"name": "Barão Asmodeu", "tier": "chefe", "souls": 5, "power": "tiro", "skill": 0.9,
 		"deck": ["contrato", "veu", "rifle"], "second_wind": 2, "hint": "Recarrega o tambor uma vez.",
-		"line": "Você chegou longe. Pena que a casa nunca perde."},
+		"line": "Deus também se sentou nessa cadeira. Ainda guardo a bala."},
 }
 
 const RELICS := {
@@ -64,10 +64,25 @@ const RELICS := {
 	"mortalha": {"name": "Mortalha Santa", "text": "Suas cartas de Sudário têm +1 de calibre."},
 }
 
-const INTRO := "Deus morreu no verão de 1871, e ninguém apareceu para o enterro.\n\nDesde então o sol não nasce em Última Graça. O Barão Asmodeu comprou a cidade, as minas e os mortos, e montou uma mesa no fim da rua principal.\n\nToda meia-noite ele abre o Arcane Showdown. Cada duelista aposta o que lhe resta: seis almas, presas no tambor de um revólver. Quem vencer o Barão leva todas as almas que ele já tomou.\n\nQuem perder vira munição."
+## Páginas da Gazeta, na abertura. Na história, o duelo se chama Ritual.
+const INTRO: Array[Dictionary] = [
+	{"head": "Deus morreu", "text": "Foi no verão de 1871. O corpo caiu no deserto, e a queda durou sete dias.\n\nNinguém rezou. Vieram com pás. Dos ossos Dele tiraram o Chumbo. Do sangue, uma Praga que obedece a quem souber chamá-la. Da pele, um Sudário que nem a morte atravessa.\n\nEm volta da ferida cresceu uma cidade. Chama-se Santa Agonia, e o chão dela ainda está morno."},
+	{"head": "O trono vazio", "text": "Desde então o sol não nasce, porque não há mais quem mande nele. O trono lá em cima está vazio, e o Barão Asmodeu pretende ocupá-lo.\n\nUm deus se faz com almas. As que se entregam não servem: ele precisa das que lutaram até o fim. Por isso comprou a igreja, a mina e o cemitério, e pôs uma mesa de jogo em cima do lugar onde batia o coração."},
+	{"head": "O Ritual", "text": "Quem entra em Santa Agonia tem a alma partida em seis e trancada no tambor de um revólver. À meia-noite, dois se sentam e sacam uma carta. Quem perde a última alma vira bala na arma do Barão.\n\nSão sete noites até a mesa dele. Dizem que quem o vencer poderá fazer um pedido ao céu sem dono.\n\nSeu nome já está na lista de hoje. A letra é sua."},
+]
 
-const DEFEAT := "A última caveira se apaga. O Barão recolhe o tambor, sopra a poeira e guarda você junto dos outros.\n\nLá fora, mais um forasteiro chega à cidade."
+## Uma frase para cada noite do caminho.
+const NIGHTS: Array[Dictionary] = [
+	{"name": "Primeira noite", "text": "O chão está morno. Ninguém na rua comenta."},
+	{"name": "Segunda noite", "text": "Os sinos tocam. Vêm de baixo da terra."},
+	{"name": "Terceira noite", "text": "As casas vazias acendem a luz quando você passa."},
+	{"name": "Quarta noite", "text": "Alguém gravou seu nome numa lápide. Falta só a data."},
+	{"name": "Quinta noite", "text": "A lua chegou mais perto. Ela está olhando."},
+	{"name": "Sexta noite", "text": "Não há mais cavalos na cidade. Há marcas de dentes."},
+	{"name": "Última noite", "text": "O chão começou a pulsar. Alguma coisa quer acordar."},
+]
 
+const DEFEAT := "A última caveira se apaga. Não dói. Você só vai encolhendo, até caber num tambor de revólver.\n\nO Barão ergue você contra a luz da vela, sopra a poeira e fecha o tambor. O trono está uma bala mais perto.\n\nLá fora, na estrada, alguém acaba de ler o próprio nome numa lista. A letra é dele."
 
 static func hero_fighter(id: String, souls: int, deck: Array[String], relics: Array[String]) -> Duel.Fighter:
 	var f := Duel.Fighter.new()

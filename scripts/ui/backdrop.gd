@@ -1,6 +1,6 @@
 class_name Backdrop
 extends Control
-## Lugares de Última Graça. No duelo, o tampo da mesa sobe na frente do cenário.
+## Lugares de Santa Agonia. No duelo, o tampo da mesa sobe na frente do cenário.
 
 const ART := "res://assets/art/scene/"
 ## Onde cada rival espera por você.

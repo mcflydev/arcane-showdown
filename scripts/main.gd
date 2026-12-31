@@ -193,7 +193,9 @@ func show_credits() -> void:
 	box.add_child(UIKit.button("Voltar", show_menu))
 
 
-func show_intro() -> void:
+func show_intro(page := 0) -> void:
+	var part := CharacterDB.INTRO[page]
+	var last := page == CharacterDB.INTRO.size() - 1
 	var box := _page("igreja", 14, CENTER, 0.35)
 	var sheet := UIKit.paper(780)
 	sheet.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -201,12 +203,23 @@ func show_intro() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	sheet.add_child(col)
-	var head := UIKit.label("A Gazeta de Última Graça", UIKit.TITLE, UIKit.INK)
+	var head := UIKit.label("A Gazeta de Santa Agonia", UIKit.TITLE, UIKit.INK)
 	head.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	col.add_child(head)
 	col.add_child(UIKit.image("ui/traco.png", Vector2(620, 10), UIKit.INK))
-	col.add_child(UIKit.print_label(CharacterDB.INTRO, 670))
-	box.add_child(UIKit.button("Entrar na cidade", show_heroes, 300))
+	var title := _name(part["head"], UIKit.INK)
+	title.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	col.add_child(title)
+	var text := UIKit.print_label(part["text"], 670)
+	text.custom_minimum_size.y = 250
+	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	col.add_child(text)
+	var buttons := _row(box, 14)
+	if last:
+		buttons.add_child(UIKit.button("Entrar na cidade", show_heroes, 300))
+	else:
+		buttons.add_child(UIKit.button("Virar a página", show_intro.bind(page + 1), 300))
+		buttons.add_child(UIKit.button("Pular", show_heroes, 160))
 
 
 func show_heroes(focus_id := "pistoleiro") -> void:
@@ -241,6 +254,7 @@ func show_heroes(focus_id := "pistoleiro") -> void:
 		row.add_child(pick)
 		if id == focus_id:
 			show.call()
+			pick.grab_focus.call_deferred(true)
 	box.add_child(UIKit.button("Voltar", show_menu))
 
 
@@ -282,7 +296,9 @@ func show_path() -> void:
 	Sfx.music("mapa")
 	var box := _page("rua", 10, CENTER, 0.45)
 	_trail(box)
-	_heading(box, "Escolha seu caminho" if run.options.size() > 1 else "Só resta um caminho")
+	var night := CharacterDB.NIGHTS[run.stage]
+	_heading(box, night["name"])
+	box.add_child(UIKit.label(night["text"], UIKit.NOTE, UIKit.BONE))
 	var row := _row(box, 22)
 	for opt in run.options:
 		var kind: String = opt["kind"]
@@ -291,7 +307,7 @@ func show_path() -> void:
 		col.add_child(UIKit.label(KIND_NAMES[kind], UIKit.NOTE, UIKit.BRASS))
 		if opt.has("enemy"):
 			var e: Dictionary = CharacterDB.ENEMIES[opt["enemy"]]
-			col.add_child(UIKit.portrait(opt["enemy"], 196))
+			col.add_child(UIKit.portrait(opt["enemy"], 164))
 			col.add_child(_name(str(e["name"])))
 			col.add_child(UIKit.label("%d almas. %s" % [e["souls"], e["hint"]], UIKit.BODY, UIKit.MUTED, 330))
 			var prize := "Prêmio: uma carta"
@@ -341,7 +357,7 @@ func _trail(box: Control) -> void:
 
 ## Janela para um lugar da cidade.
 func _vista(id: String) -> Control:
-	var pic := UIKit.image("scene/%s.webp" % id, Vector2(326, 196))
+	var pic := UIKit.image("scene/%s.webp" % id, Vector2(326, 180))
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.clip_contents = true
 	return pic
